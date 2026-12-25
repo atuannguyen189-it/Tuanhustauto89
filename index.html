@@ -544,32 +544,46 @@ if(copyButton) copyButton.addEventListener("click",function(){
    }else status.textContent="Hãy sao chép liên kết từ thanh địa chỉ.";
 });
   var downloadCountEl=document.getElementById("downloadCount");
-  var localExtra=0;
-  try{localExtra=Number(localStorage.getItem("tuanhust_local_downloads"))||0;}catch(e){}
-  var api="https://api.github.com/repos/atuannguyen189-it/Tuanhustauto89/releases/latest";
-  function showDownloadCount(realDownloads){
-    downloadCountEl.textContent=String(1000+(Number(realDownloads)||0)+localExtra);
+  var supabaseUrl="https://obcrmsrqfzawuqxlezqw.supabase.co";
+  var supabaseKey="sb_publishable_KBD6m22Fti0ll4Et4YU_HQ_H2zpJQ3S";
+  var githubDownloads=0;
+  var globalDownloads=0;
+  function showDownloadCount(){
+    downloadCountEl.textContent=String(1000+githubDownloads+globalDownloads);
   }
-  document.querySelectorAll("#dl, .hero-row .btn.ghost[download], .hero-row a[href*='KingInstaller.apk']").forEach(function(link){
+  function supabaseHeaders(){
+    return {apikey:supabaseKey,"Authorization":"Bearer "+supabaseKey,"Content-Type":"application/json"};
+  }
+  function refreshGlobalDownloads(){
+    return fetch(supabaseUrl+"/rest/v1/site_counters?key=eq.downloads&select=count",{headers:{apikey:supabaseKey,"Authorization":"Bearer "+supabaseKey}})
+      .then(function(r){return r.ok?r.json():Promise.reject();})
+      .then(function(rows){globalDownloads=(rows&&rows[0]&&Number(rows[0].count))||0;showDownloadCount();})
+      .catch(function(){showDownloadCount();});
+  }
+  document.querySelectorAll("#dl, a[href*='KingInstaller.apk']").forEach(function(link){
     link.addEventListener("click",function(){
-      localExtra+=1;
-      try{localStorage.setItem("tuanhust_local_downloads",String(localExtra));}catch(e){}
-      var current=Number(downloadCountEl.textContent)||1000;
-      downloadCountEl.textContent=String(current+1);
+      globalDownloads+=1;
+      showDownloadCount();
+      fetch(supabaseUrl+"/rest/v1/rpc/increment_downloads",{method:"POST",headers:supabaseHeaders(),body:JSON.stringify({p_key:"downloads"})})
+        .then(function(r){return r.ok?r.json():Promise.reject();})
+        .then(function(value){if(Number(value)>=0){globalDownloads=Number(value);showDownloadCount();}})
+        .catch(function(){refreshGlobalDownloads();});
     });
   });
+  refreshGlobalDownloads();
+  var api="https://api.github.com/repos/atuannguyen189-it/Tuanhustauto89/releases/latest";
   fetch(api,{headers:{"Accept":"application/vnd.github+json"}}).then(function(r){return r.ok?r.json():Promise.reject()}).then(function(j){
     var v=(j.tag_name||"").replace(/^v/i,"");
     document.getElementById("ver").textContent=v?("V"+v):"mới nhất";
     document.getElementById("notes").textContent=(j.body||"Chưa có ghi chú.").trim();
-    var realDownloads=(j.assets||[]).reduce(function(total,a){return total+(Number(a.download_count)||0);},0);
-    showDownloadCount(realDownloads);
+    githubDownloads=(j.assets||[]).reduce(function(total,a){return total+(Number(a.download_count)||0);},0);
+    showDownloadCount();
     var apk=(j.assets||[]).filter(function(a){return /\.apk$/i.test(a.name)})[0];
     if(apk) document.getElementById("dl").href=apk.browser_download_url;
   }).catch(function(){
     document.getElementById("ver").textContent="mới nhất";
     document.getElementById("notes").textContent="Xem chi tiết ở mục Releases trên GitHub.";
-    showDownloadCount(0);
+    showDownloadCount();
   });
 })();
 </script>
