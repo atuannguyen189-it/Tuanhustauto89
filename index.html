@@ -550,7 +550,7 @@ if(copyButton) copyButton.addEventListener("click",function(){
   function showDownloadCount(realDownloads){
     downloadCountEl.textContent=String(1000+(Number(realDownloads)||0)+localExtra);
   }
-  document.querySelectorAll("#dl, .hero-row .btn.ghost").forEach(function(link){
+  document.querySelectorAll("#dl, .hero-row .btn.ghost[download], .hero-row a[href*='KingInstaller.apk']").forEach(function(link){
     link.addEventListener("click",function(){
       localExtra+=1;
       try{localStorage.setItem("tuanhust_local_downloads",String(localExtra));}catch(e){}
