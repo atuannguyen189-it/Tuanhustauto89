@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://atuannguyen189-it.github.io/Tuanhustauto89/sitemap.xml
