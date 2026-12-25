@@ -309,6 +309,13 @@ details{border-width:1.5px!important}
 .qr-open{border:2px solid #bfc9d8!important}
 .bubble-field i{border-width:1.5px}
 @media (max-width:860px){.top .wrap{height:68px}.brand{font-size:20px!important}.hero-row{padding:16px}.hero:before{top:24px}}
+
+/* Showcase: hiển thị nguyên hai ảnh, không crop/cắt; không giới hạn chiều cao. */
+.showcase-section,.showcase-section .wrap{width:100%!important;max-width:1880px!important}
+.showcase-grid{width:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.showcase-card{min-width:0}
+.showcase-card img{display:block!important;width:100%!important;height:auto!important;max-height:none!important;max-width:none!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:center!important}
+@media (max-width:760px){.showcase-grid{grid-template-columns:1fr!important}}
 </style>
 </head>
 <body>
