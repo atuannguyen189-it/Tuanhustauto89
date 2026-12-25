@@ -543,19 +543,33 @@ if(copyButton) copyButton.addEventListener("click",function(){
      navigator.clipboard.writeText(shareUrl).then(function(){status.textContent="Đã sao chép liên kết trang.";}).catch(function(){status.textContent="Không thể sao chép. Hãy sao chép thủ công.";});
    }else status.textContent="Hãy sao chép liên kết từ thanh địa chỉ.";
 });
+  var downloadCountEl=document.getElementById("downloadCount");
+  var localExtra=0;
+  try{localExtra=Number(localStorage.getItem("tuanhust_local_downloads"))||0;}catch(e){}
   var api="https://api.github.com/repos/atuannguyen189-it/Tuanhustauto89/releases/latest";
+  function showDownloadCount(realDownloads){
+    downloadCountEl.textContent=String(1000+(Number(realDownloads)||0)+localExtra);
+  }
+  document.querySelectorAll("#dl, .hero-row .btn.ghost").forEach(function(link){
+    link.addEventListener("click",function(){
+      localExtra+=1;
+      try{localStorage.setItem("tuanhust_local_downloads",String(localExtra));}catch(e){}
+      var current=Number(downloadCountEl.textContent)||1000;
+      downloadCountEl.textContent=String(current+1);
+    });
+  });
   fetch(api,{headers:{"Accept":"application/vnd.github+json"}}).then(function(r){return r.ok?r.json():Promise.reject()}).then(function(j){
     var v=(j.tag_name||"").replace(/^v/i,"");
     document.getElementById("ver").textContent=v?("V"+v):"mới nhất";
     document.getElementById("notes").textContent=(j.body||"Chưa có ghi chú.").trim();
     var realDownloads=(j.assets||[]).reduce(function(total,a){return total+(Number(a.download_count)||0);},0);
-    document.getElementById("downloadCount").textContent=String(1000+realDownloads);
+    showDownloadCount(realDownloads);
     var apk=(j.assets||[]).filter(function(a){return /\.apk$/i.test(a.name)})[0];
     if(apk) document.getElementById("dl").href=apk.browser_download_url;
   }).catch(function(){
     document.getElementById("ver").textContent="mới nhất";
     document.getElementById("notes").textContent="Xem chi tiết ở mục Releases trên GitHub.";
-    document.getElementById("downloadCount").textContent="1000";
+    showDownloadCount(0);
   });
 })();
 </script>
