@@ -289,7 +289,7 @@ struct CarSettings: View {
                         let dates = [draft.inspection, draft.insurance, draft.service]
                         if dates.contains(where: { !$0.isEmpty && parsedDate($0) == nil }) { invalidDate = true; return }
                         onSave(draft); dismiss()
-                    }.bold()
+                    }.font(.headline)
                 }
             }.alert("Ngày không hợp lệ", isPresented: $invalidDate) { Button("OK", role: .cancel) {} } message: { Text("Nhập ngày theo định dạng YYYY-MM-DD.") }
         }.navigationViewStyle(.stack)
