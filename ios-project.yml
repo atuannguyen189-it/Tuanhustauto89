@@ -1,0 +1,19 @@
+name: TuanHUSTiOS
+options:
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  TuanHUSTiOS:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.tuanhust.cardash
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGNING_ALLOWED: NO
+      INFOPLIST_KEY_CFBundleDisplayName: "Tuấn HUST"
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIRequiresFullScreen: NO
+      INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Cho phép ứng dụng xác định khu vực để hiển thị thông tin phù hợp."
+      INFOPLIST_KEY_NSMicrophoneUsageDescription: "Cho phép microphone để sử dụng tính năng nhận dạng giọng nói."

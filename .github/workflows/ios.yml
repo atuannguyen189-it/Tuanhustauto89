@@ -1,0 +1,33 @@
+name: Build iOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ios-simulator:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate --spec ios-project.yml
+      - name: Build iOS Simulator app
+        run: |
+          xcodebuild -project TuanHUSTiOS.xcodeproj \
+            -scheme TuanHUSTiOS \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            build CODE_SIGNING_ALLOWED=NO
+      - name: Package simulator app
+        run: |
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -type d -name 'TuanHUSTiOS.app' | head -n 1)
+          test -n "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$GITHUB_WORKSPACE/TuanHUSTiOS-simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TuanHUSTiOS-iOS-Simulator
+          path: TuanHUSTiOS-simulator.zip
