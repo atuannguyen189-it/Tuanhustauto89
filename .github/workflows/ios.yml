@@ -12,10 +12,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
         run: |
-          ASSET=$(curl -fsSL https://api.github.com/repos/yonaskolb/XcodeGen/releases/latest | ruby -rjson -e 'puts JSON.parse(STDIN.read)["assets"].map { |a| a["browser_download_url"] }.find { |u| u.end_with?(".zip") }')
-          curl -fL "$ASSET" -o xcodegen.zip
+          curl -fL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o xcodegen.zip
           unzip -q xcodegen.zip
-          sudo mv xcodegen/bin/xcodegen /usr/local/bin/xcodegen
+          XCODEGEN=$(find . -type f -name xcodegen -perm -111 | head -n 1)
+          test -n "$XCODEGEN"
+          sudo mv "$XCODEGEN" /usr/local/bin/xcodegen
       - name: Generate Xcode project
         run: xcodegen generate --spec ios-project.yml
       - name: Build iOS Simulator app
