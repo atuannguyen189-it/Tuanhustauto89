@@ -1,0 +1,88 @@
+name: Build Tuấn Auto iPhone IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'ios-project.yml'
+      - '.github/workflows/ios-device.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  device:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          curl -fL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xcodegen.zip
+          mkdir -p /tmp/cardash-xcodegen
+          unzip -q /tmp/xcodegen.zip -d /tmp/cardash-xcodegen
+          XCODEGEN=$(find /tmp/cardash-xcodegen -type f -name xcodegen -perm -111 | head -n 1)
+          test -n "$XCODEGEN"
+          sudo cp "$XCODEGEN" /usr/local/bin/xcodegen
+      - name: Prepare app icon
+        run: |
+          mkdir -p Sources/Assets.xcassets/AppIcon.appiconset
+          printf '%s\n' '{"info":{"author":"xcode","version":1}}' > Sources/Assets.xcassets/Contents.json
+          sips -s format jpeg -z 1024 1024 assets/media-01.png --out /tmp/tuan-auto-icon.jpg
+          sips -s format png /tmp/tuan-auto-icon.jpg --out Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Sources/Assets.xcassets/AppIcon.appiconset/Contents.json
+      - name: Generate Xcode project
+        run: xcodegen generate --spec ios-project.yml
+      - name: Compile native iPhone app (ARM64, unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild -project TuanHUSTiOS.xcodeproj \
+            -scheme TuanHUSTiOS -sdk iphoneos -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$GITHUB_WORKSPACE/ios-build" \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
+            ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon \
+            INFOPLIST_KEY_CFBundleDisplayName='Tuấn Auto' \
+            MARKETING_VERSION=2.9.28 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
+      - name: Verify and package device IPA
+        run: |
+          set -euo pipefail
+          APP="$GITHUB_WORKSPACE/ios-build/Build/Products/Release-iphoneos/TuanHUSTiOS.app"
+          test -d "$APP"
+          test -f "$APP/TuanHUSTiOS"
+          xcrun lipo -archs "$APP/TuanHUSTiOS" | grep -w arm64
+          /usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$APP/Info.plist" | grep -x iPhoneOS
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/TuanAuto-iOS-2.9.28-unsigned.ipa"
+          unzip -Z1 TuanAuto-iOS-2.9.28-unsigned.ipa | grep -Fx 'Payload/TuanHUSTiOS.app/TuanHUSTiOS'
+          shasum -a 256 TuanAuto-iOS-2.9.28-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TuanAuto-iOS-2.9.28-unsigned-device-IPA
+          path: TuanAuto-iOS-2.9.28-unsigned.ipa
+          if-no-files-found: error
+  publish:
+    needs: device
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TuanAuto-iOS-2.9.28-unsigned-device-IPA
+      - name: Publish iOS-only prerelease (not Android latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="ios-v2.9.28-build-$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" TuanAuto-iOS-2.9.28-unsigned.ipa \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false \
+            --title "Tuấn Auto iOS 2.9.28 (unsigned device IPA)" \
+            --notes "Native ARM64 iPhone build. This IPA is unsigned: it must be signed with a valid Apple provisioning profile before installation. Android APK and releases are unchanged. Requires iOS 15 or later."
