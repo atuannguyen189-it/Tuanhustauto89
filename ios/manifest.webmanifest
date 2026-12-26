@@ -1,11 +1,13 @@
 {
-  "name": "Tuấn HUST",
-  "short_name": "Tuấn HUST",
-  "start_url": "../",
-  "scope": "../",
+  "id": "./",
+  "name": "Tuấn Auto CarDash",
+  "short_name": "Tuấn Auto",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0b1220",
-  "theme_color": "#0b1220",
+  "background_color": "#081322",
+  "theme_color": "#081322",
   "icons": [
     {
       "src": "../assets/media-01.png",
