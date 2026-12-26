@@ -9,7 +9,9 @@ targets:
     sources:
       - Sources
     settings:
+      PRODUCT_NAME: "TuanHUSTiOS"
       PRODUCT_BUNDLE_IDENTIFIER: com.tuanhust.cardash
+      SWIFT_VERSION: "5.0"
       GENERATE_INFOPLIST_FILE: YES
       CODE_SIGNING_ALLOWED: NO
       INFOPLIST_KEY_CFBundleDisplayName: "Tuấn HUST"
