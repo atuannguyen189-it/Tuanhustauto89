@@ -1,41 +1,297 @@
 import SwiftUI
-import WebKit
+import CoreLocation
+import AVFoundation
+import Foundation
+
+private let aqua = Color(red: 0.41, green: 0.85, blue: 1.0)
+private let navy = Color(red: 0.04, green: 0.08, blue: 0.14)
+private let panel = Color(red: 0.09, green: 0.16, blue: 0.25)
+
+struct CarPreferences: Codable {
+    var limit = 60
+    var sound = true
+    var plate = ""
+    var inspection = ""
+    var insurance = ""
+    var service = ""
+}
+struct TripEntry: Codable, Identifiable {
+    var id = UUID()
+    var date = Date()
+    var km: Double
+    var seconds: Double
+}
+struct TravelData: Codable {
+    var preferences = CarPreferences()
+    var tripKm = 0.0
+    var todayKm = 0.0
+    var seconds = 0.0
+    var day = Date()
+    var history: [TripEntry] = []
+}
+
+final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published var data = TravelData()
+    @Published private(set) var speed: Double?
+    @Published private(set) var running = false
+    @Published private(set) var status = "GPS chưa bật"
+    private let manager = CLLocationManager()
+    private let speaker = AVSpeechSynthesizer()
+    private var last: CLLocation?
+    private var lastWarning = Date.distantPast
+    private let key = "tuan.auto.ios.native.v1"
+
+    override init() {
+        super.init()
+        if let saved = UserDefaults.standard.data(forKey: key),
+           let decoded = try? JSONDecoder().decode(TravelData.self, from: saved) { data = decoded }
+        checkDay()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        manager.activityType = .automotiveNavigation
+        manager.distanceFilter = kCLDistanceFilterNone
+    }
+    var over: Bool { (speed ?? 0) > Double(data.preferences.limit) }
+    var average: Double { data.seconds > 0 ? data.tripKm * 3600 / data.seconds : 0 }
+    func persist() {
+        if let saved = try? JSONEncoder().encode(data) { UserDefaults.standard.set(saved, forKey: key) }
+    }
+    func checkDay() {
+        if !Calendar.current.isDateInToday(data.day) { data.todayKm = 0; data.day = Date(); persist() }
+    }
+    func start() {
+        checkDay()
+        running = true
+        last = nil
+        status = "Đang chờ GPS…"
+        switch manager.authorizationStatus {
+        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways: manager.startUpdatingLocation()
+        case .denied, .restricted: stop("Chưa có quyền vị trí. Mở Cài đặt iPhone để cấp quyền.")
+        @unknown default: stop("Không xác định được quyền GPS.")
+        }
+    }
+    func stop(_ message: String = "GPS đã dừng") {
+        manager.stopUpdatingLocation()
+        running = false
+        speed = nil
+        last = nil
+        status = message
+        persist()
+    }
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard running else { return }
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: manager.startUpdatingLocation()
+        case .denied, .restricted: stop("Chưa cấp quyền GPS. Kiểm tra Cài đặt iPhone.")
+        default: break
+        }
+    }
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        guard running else { return }
+        speed = nil; last = nil
+        if (error as? CLError)?.code == .denied { stop("Chưa cấp quyền vị trí.") }
+        else { status = "Không có tín hiệu GPS. Thử ở ngoài trời." }
+    }
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard running, let point = locations.last else { return }
+        guard point.horizontalAccuracy >= 0, point.horizontalAccuracy <= 75,
+              abs(point.timestamp.timeIntervalSinceNow) < 20 else {
+            speed = nil; last = nil; status = "Tín hiệu GPS yếu"; return
+        }
+        checkDay()
+        var current: Double? = point.speed >= 0 ? point.speed * 3.6 : nil
+        if let prior = last {
+            let dt = point.timestamp.timeIntervalSince(prior.timestamp)
+            let meters = point.distance(from: prior)
+            if dt > 0 && dt <= 30 && meters < dt * 70 {
+                if current == nil && meters > max(4, point.horizontalAccuracy / 3) { current = meters / dt * 3.6 }
+                if let v = current, v.isFinite, v >= 3, v <= 250, meters > max(3, point.horizontalAccuracy / 4) {
+                    data.tripKm += meters / 1000
+                    data.todayKm += meters / 1000
+                    data.seconds += dt
+                    persist()
+                }
+            }
+        }
+        last = point
+        speed = current.flatMap { $0.isFinite && $0 >= 0 && $0 <= 250 ? $0 : nil }
+        status = over ? "Vượt mốc \(data.preferences.limit) km/h" : "GPS hoạt động · ±\(Int(point.horizontalAccuracy)) m"
+        if over && data.preferences.sound && Date().timeIntervalSince(lastWarning) > 15 {
+            lastWarning = Date()
+            speak("Bạn đang vượt mốc tốc độ \(data.preferences.limit) ki lô mét một giờ")
+        }
+    }
+    func speak(_ message: String) {
+        let utterance = AVSpeechUtterance(string: message)
+        utterance.voice = AVSpeechSynthesisVoice(language: "vi-VN")
+        speaker.stopSpeaking(at: .immediate)
+        speaker.speak(utterance)
+    }
+    func resetTrip() {
+        if data.tripKm > 0 || data.seconds > 0 {
+            data.history.insert(TripEntry(km: data.tripKm, seconds: data.seconds), at: 0)
+            data.history = Array(data.history.prefix(50))
+        }
+        data.tripKm = 0; data.seconds = 0; last = nil; persist()
+    }
+    func setPreferences(_ p: CarPreferences) { data.preferences = p; persist() }
+}
 
 @main
 struct TuanHUSTiOSApp: App {
+    @StateObject private var drive = DriveModel()
     var body: some Scene {
-        WindowGroup {
-            DashboardView()
-                .preferredColorScheme(.dark)
-                .ignoresSafeArea()
-        }
+        WindowGroup { CarDashboard(model: drive).preferredColorScheme(.dark) }
     }
 }
 
-struct DashboardView: UIViewRepresentable {
-    private let pageURL = URL(string: "https://atuannguyen189-it.github.io/Tuanhustauto89/")!
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.preferences.javaScriptEnabled = true
-        configuration.allowsInlineMediaPlayback = true
-
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.navigationDelegate = context.coordinator
-        webView.uiDelegate = context.coordinator
-        webView.allowsBackForwardNavigationGestures = true
-        webView.load(URLRequest(url: pageURL))
-        return webView
-    }
-
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
-
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-            completionHandler()
+struct CarDashboard: View {
+    @ObservedObject var model: DriveModel
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showSettings = false
+    @State private var showReset = false
+    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Tuấn Auto").font(.title2.bold())
+                        Text("CarDash · iOS 2.9.28").font(.caption).foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    TimelineView(.periodic(from: Date(), by: 1)) { context in
+                        Text(context.date, style: .time).font(.title3.monospacedDigit())
+                    }
+                    Button { showSettings = true } label: { Image(systemName: "gearshape.fill").font(.title2).padding(8) }
+                }
+                VStack(spacing: 14) {
+                    ZStack {
+                        Circle().trim(from: 0, to: 0.75).stroke(panel.opacity(0.9), style: StrokeStyle(lineWidth: 19, lineCap: .round)).rotationEffect(.degrees(135))
+                        Circle().trim(from: 0, to: CGFloat(min((model.speed ?? 0) / 160, 1) * 0.75)).stroke(model.over ? Color.red : aqua, style: StrokeStyle(lineWidth: 19, lineCap: .round)).rotationEffect(.degrees(135))
+                        VStack(spacing: 5) {
+                            Text(model.speed.map { String(Int($0.rounded())) } ?? "--")
+                                .font(.system(size: 76, weight: .heavy, design: .rounded)).monospacedDigit().foregroundColor(model.over ? .red : .white)
+                            Text("KM/H").font(.caption.bold()).tracking(3).foregroundColor(.secondary)
+                            Text("\(model.data.preferences.limit)").font(.headline.bold()).foregroundColor(.black)
+                                .frame(width: 44, height: 44).background(Color.white).clipShape(Circle()).overlay(Circle().stroke(Color.red, lineWidth: 4))
+                        }
+                    }.frame(width: 242, height: 242).frame(maxWidth: .infinity)
+                    Text(model.status).font(.footnote).foregroundColor(model.over ? .red : .secondary).multilineTextAlignment(.center)
+                    HStack {
+                        Button { model.running ? model.stop() : model.start() } label: {
+                            Text(model.running ? "Dừng GPS" : "Bật GPS / bắt đầu").bold().frame(maxWidth: .infinity)
+                        }.buttonStyle(.borderedProminent).tint(model.running ? .red : aqua).foregroundColor(navy).controlSize(.large)
+                        Button { model.speak("Tuấn Auto, chúc bạn một chuyến đi an toàn") } label: { Image(systemName: "speaker.wave.2.fill").padding(8) }.buttonStyle(.bordered).tint(aqua)
+                    }
+                    LazyVGrid(columns: columns, spacing: 9) {
+                        metric("CHUYẾN ĐI", String(format: "%.2f km", model.data.tripKm))
+                        metric("HÔM NAY", String(format: "%.2f km", model.data.todayKm))
+                        metric("THỜI GIAN LÁI", duration(model.data.seconds))
+                        metric("TỐC ĐỘ TB", String(format: "%.0f km/h", model.average))
+                    }
+                    Button("Lưu & đặt lại chuyến đi") { showReset = true }.font(.footnote.bold()).foregroundColor(aqua)
+                    Text("Mốc tốc độ do bạn nhập. Không thay thế đồng hồ xe hoặc biển báo. GPS chỉ ghi khi app đang mở.").font(.caption2).foregroundColor(.secondary)
+                }.padding(16).background(RoundedRectangle(cornerRadius: 22).fill(panel))
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Ứng dụng nhanh").font(.headline)
+                    HStack(spacing: 8) {
+                        mapTile("Apple Maps", "map.fill", "https://maps.apple.com/")
+                        mapTile("Google Maps", "location.fill", "https://maps.google.com/")
+                        mapTile("Waze", "arrow.triangle.turn.up.right.diamond.fill", "https://www.waze.com/live-map/")
+                    }
+                }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel))
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack { Text("Thông tin xe").font(.headline); Spacer(); Button("Cài đặt") { showSettings = true }.font(.footnote.bold()).foregroundColor(aqua) }
+                    info("Biển số", model.data.preferences.plate.isEmpty ? "Chưa thiết lập" : model.data.preferences.plate)
+                    info("Đăng kiểm", due(model.data.preferences.inspection))
+                    info("Bảo hiểm", due(model.data.preferences.insurance))
+                    info("Bảo dưỡng", due(model.data.preferences.service))
+                }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Nhật ký chuyến đi").font(.headline)
+                    if model.data.history.isEmpty { Text("Chưa có chuyến đi được lưu.").font(.footnote).foregroundColor(.secondary) }
+                    ForEach(model.data.history.prefix(12)) { trip in
+                        HStack { Text(trip.date, style: .date).font(.caption); Spacer(); Text(String(format: "%.2f km", trip.km)).bold(); Text(duration(trip.seconds)).font(.caption) }
+                        Divider()
+                    }
+                }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel))
+                Text("Bản iPhone native · chưa hỗ trợ CarPlay. Không thao tác khi đang lái xe.").font(.caption2).foregroundColor(.secondary).frame(maxWidth: .infinity)
+            }.padding(16).frame(maxWidth: 700).frame(maxWidth: .infinity)
+        }.background(navy.ignoresSafeArea()).tint(aqua)
+        .sheet(isPresented: $showSettings) { CarSettings(preferences: model.data.preferences) { model.setPreferences($0) } }
+        .alert("Lưu và đặt lại chuyến đi?", isPresented: $showReset) {
+            Button("Hủy", role: .cancel) {}
+            Button("Lưu chuyến đi") { model.resetTrip() }
+        } message: { Text("Số km hôm nay vẫn được giữ.") }
+        .onChange(of: scenePhase) { phase in
+            if phase == .background && model.running { model.stop("GPS đã dừng khi rời ứng dụng") }
+            if phase == .active { model.checkDay() }
         }
+    }
+    private func metric(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.caption2.bold()).foregroundColor(.secondary)
+            Text(value).font(.title3.bold()).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(RoundedRectangle(cornerRadius: 12).fill(navy))
+    }
+    private func mapTile(_ title: String, _ symbol: String, _ url: String) -> some View {
+        Link(destination: URL(string: url)!) {
+            VStack(spacing: 8) { Image(systemName: symbol).font(.title2).foregroundColor(aqua); Text(title).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7).foregroundColor(.white) }
+                .frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 12).fill(navy))
+        }
+    }
+    private func info(_ label: String, _ value: String) -> some View {
+        HStack { Text(label).font(.subheadline); Spacer(); Text(value).font(.caption).foregroundColor(.yellow).multilineTextAlignment(.trailing) }
+    }
+}
+
+func duration(_ seconds: Double) -> String {
+    let minutes = Int(max(0, seconds) / 60)
+    return String(format: "%02d:%02d", minutes / 60, minutes % 60)
+}
+func parsedDate(_ text: String) -> Date? {
+    let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.isLenient = false
+    if let date = f.date(from: text), f.string(from: date) == text { return date }; return nil
+}
+func due(_ text: String) -> String {
+    guard let date = parsedDate(text) else { return "Chưa thiết lập" }
+    let cal = Calendar.current
+    let days = cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: date)).day ?? 0
+    return text + (days < 0 ? " · Quá \(-days) ngày" : days == 0 ? " · Hôm nay" : " · Còn \(days) ngày")
+}
+
+struct CarSettings: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: CarPreferences
+    @State private var invalidDate = false
+    let onSave: (CarPreferences) -> Void
+    init(preferences: CarPreferences, onSave: @escaping (CarPreferences) -> Void) { _draft = State(initialValue: preferences); self.onSave = onSave }
+    var body: some View {
+        NavigationView {
+            Form {
+                Section("Tốc độ") {
+                    Stepper("Mốc: \(draft.limit) km/h", value: $draft.limit, in: 10...160, step: 5)
+                    Toggle("Cảnh báo giọng nói", isOn: $draft.sound)
+                }
+                Section("Xe") {
+                    TextField("Biển số", text: $draft.plate)
+                    TextField("Đăng kiểm: YYYY-MM-DD", text: $draft.inspection)
+                    TextField("Bảo hiểm: YYYY-MM-DD", text: $draft.insurance)
+                    TextField("Bảo dưỡng: YYYY-MM-DD", text: $draft.service)
+                    Text("Ngày tháng theo năm-tháng-ngày, ví dụ 2027-01-20. Để trống nếu chưa có thông tin.").font(.caption).foregroundColor(.secondary)
+                }
+            }.navigationTitle("Cài đặt").toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Hủy") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lưu") {
+                        let dates = [draft.inspection, draft.insurance, draft.service]
+                        if dates.contains(where: { !$0.isEmpty && parsedDate($0) == nil }) { invalidDate = true; return }
+                        onSave(draft); dismiss()
+                    }.bold()
+                }
+            }.alert("Ngày không hợp lệ", isPresented: $invalidDate) { Button("OK", role: .cancel) {} } message: { Text("Nhập ngày theo định dạng YYYY-MM-DD.") }
+        }.navigationViewStyle(.stack)
     }
 }
