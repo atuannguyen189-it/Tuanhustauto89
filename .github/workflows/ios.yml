@@ -11,7 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          ASSET=$(curl -fsSL https://api.github.com/repos/yonaskolb/XcodeGen/releases/latest | ruby -rjson -e 'puts JSON.parse(STDIN.read)["assets"].map { |a| a["browser_download_url"] }.find { |u| u.include?("universal.zip") }')
+          curl -fL "$ASSET" -o xcodegen.zip
+          unzip -q xcodegen.zip
+          sudo mv xcodegen/bin/xcodegen /usr/local/bin/xcodegen
       - name: Generate Xcode project
         run: xcodegen generate --spec ios-project.yml
       - name: Build iOS Simulator app
