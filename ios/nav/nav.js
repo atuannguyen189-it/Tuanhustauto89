@@ -153,7 +153,9 @@ map.on("contextmenu",e=>{if(!route&&!busy){sequence++;choose([e.latlng.lat,e.lat
 map.on("dragstart",()=>{follow=false;steer(0);orient()});
 $("plus").onclick=()=>{manualZoom();map.zoomIn()};$("minus").onclick=()=>{manualZoom();map.zoomOut()};
 $("center").onclick=()=>{follow=true;manualZoomUntil=0;if(fresh()&&route)guide();else if(fresh())map.setView(gps,17,{animate:false});else statusText("Chờ GPS chính xác")};
+function sendCar(...data){window.webkit?.messageHandlers?.car?.postMessage(['carMap',...data])}
 function stopTrip(){
+ sendCar('clear');
  cancelWait();endMic();steer(0);manualZoomUntil=0;
  NavHost.cancelCue();
  sequence++;callback=null;route=null;busy=false;off=0;target=null;
@@ -205,11 +207,11 @@ function start(){
   waiting=setTimeout(()=>{cancelWait();statusText("Chưa có GPS chính xác. Bấm Đi để thử lại")},45000);return
  }
  if(metres(gps,target)<25){statusText("Bạn ở gần điểm đã chọn");return}
- NavHost.cancelCue();$("arrow").textContent="…";busy=true;lastTry=Date.now();$("go").hidden=$("search").hidden=true;$("guide").hidden=false;$("cue").textContent="Đang tính đường…";statusText("Tuấn Map · Ô tô");
+ sendCar('clear');NavHost.cancelCue();$("arrow").textContent="…";busy=true;lastTry=Date.now();$("go").hidden=$("search").hidden=true;$("guide").hidden=false;$("cue").textContent="Đang tính đường…";statusText("Tuấn Map · Ô tô");
  callback=result=>{
  busy=false;
  try{route=prepare(result)}catch(e){route=null;if(line)line.remove();$("guide").hidden=true;$("go").hidden=$("search").hidden=false;statusText("Chưa có tuyến ô tô. Kiểm tra mạng hoặc đổi điểm.");return}
- if(line)line.remove();line=L.layerGroup([L.polyline(route.pts,{color:"white",weight:11,opacity:.92}),L.polyline(route.pts,{color:"#075be2",weight:7})]).addTo(map);off=0;follow=true;orient();
+ sendCar("route",route.pts);if(line)line.remove();line=L.layerGroup([L.polyline(route.pts,{color:"white",weight:11,opacity:.92}),L.polyline(route.pts,{color:"#075be2",weight:7})]).addTo(map);off=0;follow=true;orient();
  if(fresh()){map.setView(gps,17,{animate:false});guide()}else $("cue").textContent="Chờ GPS"
  };
  NavHost.route(++sequence,...gps,...target)
@@ -218,7 +220,7 @@ $("go").onclick=start;
 function guide(){
  if(!route||busy||!fresh())return;
  const r=route,{d,pos}=project(r,gps);
- if(d>35){track(gps,500);NavHost.cancelCue();$("arrow").textContent="…";$("cue").textContent="Đang kiểm tra lại vị trí…";if(++off>=3&&Date.now()-lastTry>15000)start();return}
+ if(d>35){sendCar("lost");track(gps,500);NavHost.cancelCue();$("arrow").textContent="…";$("cue").textContent="Đang kiểm tra lại vị trí…";if(++off>=3&&Date.now()-lastTry>15000)start();return}
  off=0;r.progress=Math.max(r.progress,pos);
  const head=trimRoute(r);
  const left=r.total-r.progress,step=r.steps.find(s=>s.at>=r.progress-6);
@@ -229,6 +231,7 @@ function guide(){
  if(step!==r.active){NavHost.cancelCue();r.active=step}
  $("arrow").textContent=step.arrow;
  const n=Math.max(0,step.at-r.progress);
+ sendCar("step",r.segment,head,step.label,n,left,r.duration*left/r.total,step.at);
  if(d<=15&&here)here.setLatLng(head);
  track(d<=15?head:gps,n);
  $("cue").textContent=(n>15?distance(n)+" · ":"")+step.label;

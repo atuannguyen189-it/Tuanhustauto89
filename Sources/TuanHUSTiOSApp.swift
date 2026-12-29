@@ -76,6 +76,7 @@ final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     func stop(_ message: String = "GPS đã dừng") {
         manager.stopUpdatingLocation()
+        CarLink.screen?.pauseGuidance()
         position = nil
         running = false
         speed = nil
@@ -298,7 +299,7 @@ struct CarDashboard: View {
                         Divider()
                     }
                 }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel))
-                Text("Bản iPhone native · chưa hỗ trợ CarPlay. Không thao tác khi đang lái xe.").font(.caption2).foregroundColor(.secondary).frame(maxWidth: .infinity)
+                Text("CarPlay thử nghiệm · cần quyền của Apple. Không thao tác khi đang lái xe.").font(.caption2).foregroundColor(.secondary).frame(maxWidth: .infinity)
             }.padding(16).frame(maxWidth: 700).frame(maxWidth: .infinity)
         }.background(navy.ignoresSafeArea()).tint(aqua)
         .sheet(isPresented: $showSettings) { CarSettings(preferences: model.data.preferences) { model.setPreferences($0) } }
@@ -307,7 +308,7 @@ struct CarDashboard: View {
             Button("Lưu chuyến đi") { model.resetTrip() }
         } message: { Text("Số km hôm nay vẫn được giữ.") }
         .onChange(of: scenePhase) { phase in
-            if phase == .background && model.running { resumeGPS=true;model.stop("GPS đã dừng khi rời ứng dụng") }
+            if phase == .background && CarLink.screen == nil && model.running { resumeGPS=true;model.stop("GPS đã dừng khi rời ứng dụng") }
             if phase == .active { model.checkDay();if resumeGPS {resumeGPS=false;model.start()} }
         }
     }

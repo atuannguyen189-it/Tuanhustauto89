@@ -25,6 +25,7 @@ struct Navigator: UIViewRepresentable {
         view.configuration.userContentController.removeScriptMessageHandler(forName:"car")
         coordinator.cancel()
         coordinator.search?.cancel()
+        CarLink.reset()
     }
     final class Bridge: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         let drive: DriveModel
@@ -60,6 +61,7 @@ struct Navigator: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,web?.url?.isFileURL==true,
                   let a=message.body as? [Any],let op=a.first as? String else {return}
             switch op {
+            case "carMap": CarLink.receive(a) { [weak self] in self?.call("stopTrip",[]) }
             case "mic": if listening {cancel();call("addressState",["cancel",""])} else {listen()}
             case "stop": cancel()
             case "say":

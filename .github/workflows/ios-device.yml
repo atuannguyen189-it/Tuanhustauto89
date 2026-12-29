@@ -56,6 +56,8 @@ jobs:
           test -f "$APP/TuanHUSTiOS"
           xcrun lipo -archs "$APP/TuanHUSTiOS" | grep -w arm64
           /usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$APP/Info.plist" | grep -x iPhoneOS
+          /usr/libexec/PlistBuddy -c 'Print UIApplicationSceneManifest:UISceneConfigurations:CPTemplateApplicationSceneSessionRoleApplication:0:UISceneDelegateClassName' "$APP/Info.plist" | grep -F '.CarScene'
+          /usr/libexec/PlistBuddy -c 'Print com.apple.developer.carplay-maps' Config/CarPlay.entitlements | grep -x true
           test -s "$APP/nav/nav.js"
           test -s "$APP/nav/ios.js"
           /usr/libexec/PlistBuddy -c 'Print NSSpeechRecognitionUsageDescription' "$APP/Info.plist"

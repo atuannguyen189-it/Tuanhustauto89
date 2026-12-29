@@ -11,6 +11,20 @@ targets:
       - path: ios/nav
         type: folder
         buildPhase: resources
+    info:
+      path: Config/Info.plist
+      properties:
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            CPTemplateApplicationSceneSessionRoleApplication:
+              - UISceneClassName: CPTemplateApplicationScene
+                UISceneConfigurationName: TuanMap
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CarScene
+    entitlements:
+      path: Config/CarPlay.entitlements
+      properties:
+        com.apple.developer.carplay-maps: true
     settings:
       ALWAYS_SEARCH_USER_PATHS: NO
       PRODUCT_NAME: "TuanHUSTiOS"
@@ -20,7 +34,7 @@ targets:
       INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Nhận dạng địa chỉ khi bạn chạm nút micro trong Tuấn Map."
       SWIFT_VERSION: "5.0"
       GENERATE_INFOPLIST_FILE: YES
-      CODE_SIGNING_ALLOWED: NO
+      CODE_SIGN_ENTITLEMENTS: Config/CarPlay.entitlements
       INFOPLIST_KEY_CFBundleDisplayName: "Tuấn HUST"
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
       INFOPLIST_KEY_UIRequiresFullScreen: NO
