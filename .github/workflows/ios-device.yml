@@ -46,7 +46,7 @@ jobs:
             -derivedDataPath "$GITHUB_WORKSPACE/ios-build" \
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
             ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon \
-            INFOPLIST_KEY_CFBundleDisplayName='Tuấn Auto' \
+            INFOPLIST_KEY_CFBundleDisplayName='Tuấn HUST' \
             MARKETING_VERSION=2.9.37 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
       - name: Verify and package device IPA
         run: |

@@ -31,6 +31,7 @@ struct TravelData: Codable {
 }
 
 final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
+    static let shared = DriveModel()
     @Published private(set) var position: CLLocation?
     private var spoken: [String:Date] = [:]
     private var greeted = false
@@ -155,7 +156,7 @@ final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
 
 @main
 struct TuanHUSTiOSApp: App {
-    @StateObject private var drive = DriveModel()
+    @StateObject private var drive = DriveModel.shared
     var body: some Scene {
         WindowGroup { CarDashboard(model: drive).preferredColorScheme(.dark) }
     }

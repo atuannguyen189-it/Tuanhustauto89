@@ -70,7 +70,11 @@ final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate, MKMapView
             guard let self = self, let controller = controller else { return }
             self.showRecent(controller)
         }
-        template.leadingNavigationBarButtons = [recent]
+        let dashboard = CPBarButton(title: "Tuấn HUST") { [weak self, weak controller] _ in
+            guard let self = self, let controller = controller else { return }
+            self.showDashboard(controller)
+        }
+        template.leadingNavigationBarButtons = [dashboard, recent]
         func button(_ symbol: String, _ action: @escaping (CarScene) -> Void) -> CPMapButton {
             let b = CPMapButton { [weak self] _ in if let self = self { action(self) } }
             b.image = UIImage(systemName: symbol)
@@ -89,6 +93,7 @@ final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate, MKMapView
     }
 
     func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnect controller: CPInterfaceController, from window: CPWindow) {
+        displayTimer?.invalidate()
         ready = false
         if CarLink.screen === self { CarLink.screen = nil }
         pauseGuidance()
@@ -96,6 +101,47 @@ final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate, MKMapView
         map.delegate = nil
         window.rootViewController = nil
         self.window = nil
+    }
+
+    private var displayTimer: Timer?
+
+    private func showDashboard(_ controller: CPInterfaceController) {
+        let drive = DriveModel.shared
+        let gps = CPListItem(text: "GPS", detailText: drive.status)
+        let trip = CPListItem(text: "Chuyến đi", detailText: nil)
+        let voice = CPListItem(text: "Giọng đọc", detailText: nil)
+        let goodbye = CPListItem(text: "Tạm biệt", detailText: nil)
+        trip.isEnabled = false
+        let list = CPListTemplate(title: "Tuấn HUST", sections: [CPListSection(items: [gps,trip,voice,goodbye])])
+        func refresh() {
+            let valid = drive.position.map { abs($0.timestamp.timeIntervalSinceNow) < 5 } ?? false
+            let speed = valid ? drive.speed.map { String(Int($0.rounded())) } ?? "—" : "—"
+            gps.setText("\(speed) km/h · " + (drive.running ? "Dừng GPS" : "Bật GPS"))
+            gps.setDetailText((!valid && drive.speed != nil ? "GPS yếu" : drive.status) + " · Mốc cá nhân \(drive.data.preferences.limit)")
+            trip.setText(String(format: "Chuyến đi %.1f km · Hôm nay %.1f km", drive.data.tripKm, drive.data.todayKm))
+            trip.setDetailText(String(format: "%d giờ %02d phút · TB %.0f km/h", Int(drive.data.seconds)/3600, Int(drive.data.seconds)/60%60, drive.average))
+            voice.setText(drive.data.preferences.sound ? "Tắt giọng đọc" : "Bật giọng đọc")
+        }
+        gps.handler = { _, done in
+            if drive.running { drive.stop() } else { drive.start() }
+            done()
+        }
+        voice.handler = { _, done in
+            drive.data.preferences.sound.toggle()
+            drive.persist()
+            done()
+        }
+        goodbye.handler = { _, done in
+            if drive.data.preferences.sound { drive.speak("Tạm biệt. Hẹn gặp lại bạn trên chuyến đi tiếp theo.") }
+            done()
+        }
+        refresh()
+        displayTimer?.invalidate()
+        displayTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak list, weak controller] timer in
+            guard let list = list, controller?.topTemplate === list else { timer.invalidate(); return }
+            refresh()
+        }
+        controller.pushTemplate(list, animated: true, completion: nil)
     }
 
     private func showRecent(_ controller: CPInterfaceController) {
@@ -171,7 +217,7 @@ final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate, MKMapView
             lastPoint = point
         }
         if session == nil {
-            let choice = CPRouteChoice(summaryVariants: ["Tuấn Map"], additionalInformationVariants: nil, selectionSummaryVariants: nil)
+            let choice = CPRouteChoice(summaryVariants: ["Tuấn Map"], additionalInformationVariants: ["Ô tô"], selectionSummaryVariants: ["Tuấn Map"])
             let item = MKMapItem(placemark: MKPlacemark(coordinate: destination))
             item.name = "Điểm đến"
             let current = CPTrip(origin: .forCurrentLocation(), destination: item, routeChoices: [choice])
