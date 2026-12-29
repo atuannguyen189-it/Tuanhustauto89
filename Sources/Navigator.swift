@@ -57,7 +57,7 @@ struct Navigator: UIViewRepresentable {
             call("receiveGPS",[p.coordinate.latitude,p.coordinate.longitude,p.horizontalAccuracy,age,vel,course,UserDefaults.standard.integer(forKey:"tolerance")])
         }
         func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage) {
-            guard message.frameInfo.isMainFrame,message.frameInfo.request.url?.isFileURL==true,
+            guard message.frameInfo.isMainFrame,web?.url?.isFileURL==true,
                   let a=message.body as? [Any],let op=a.first as? String else {return}
             switch op {
             case "mic": if listening {cancel();call("addressState",["cancel",""])} else {listen()}

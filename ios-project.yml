@@ -12,6 +12,7 @@ targets:
         type: folder
         buildPhase: resources
     settings:
+      ALWAYS_SEARCH_USER_PATHS: NO
       PRODUCT_NAME: "TuanHUSTiOS"
       PRODUCT_BUNDLE_IDENTIFIER: com.tuanhust.cardash
       MARKETING_VERSION: "2.9.37"

@@ -99,8 +99,8 @@ final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard running, let point = locations.last else { return }
-        guard point.horizontalAccuracy >= 0, point.horizontalAccuracy <= 75,
-              abs(point.timestamp.timeIntervalSinceNow) < 20 else {
+        guard point.horizontalAccuracy >= 0, point.horizontalAccuracy <= 25,
+              abs(point.timestamp.timeIntervalSinceNow) < 5 else {
             speed = nil; last = nil; status = "Tín hiệu GPS yếu"; return
         }
         checkDay()
@@ -165,6 +165,7 @@ struct CarDashboard: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
     @State private var showReset = false
+    @State private var resumeGPS=false
     @State private var mapOpen=false
     @State private var mapFull=false
     @State private var ratio:CGFloat=0.4
@@ -224,7 +225,7 @@ struct CarDashboard: View {
                     Button {
                         if !model.running {model.start()}
                         mapOpen=true
-                    } label: { Label("Tuấn Map · Tìm đường",systemImage:"location.fill").bold().frame(maxWidth:.infinity) }
+                    } label: { Label("Tuấn Map · Tìm đường",systemImage:"location.fill").font(.headline).frame(maxWidth:.infinity) }
                     .buttonStyle(.borderedProminent).controlSize(.large).tint(aqua).foregroundColor(navy)
                 }
                 VStack(spacing: 14) {
@@ -306,8 +307,8 @@ struct CarDashboard: View {
             Button("Lưu chuyến đi") { model.resetTrip() }
         } message: { Text("Số km hôm nay vẫn được giữ.") }
         .onChange(of: scenePhase) { phase in
-            if phase == .background && model.running { model.stop("GPS đã dừng khi rời ứng dụng") }
-            if phase == .active { model.checkDay() }
+            if phase == .background && model.running { resumeGPS=true;model.stop("GPS đã dừng khi rời ứng dụng") }
+            if phase == .active { model.checkDay();if resumeGPS {resumeGPS=false;model.start()} }
         }
     }
     private func metric(_ label: String, _ value: String) -> some View {
