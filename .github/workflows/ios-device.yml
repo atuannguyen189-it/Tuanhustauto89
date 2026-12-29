@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'Sources/**'
+      - 'ios/nav/**'
       - 'ios-project.yml'
       - '.github/workflows/ios-device.yml'
 
@@ -46,7 +47,7 @@ jobs:
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
             ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon \
             INFOPLIST_KEY_CFBundleDisplayName='Tuấn Auto' \
-            MARKETING_VERSION=2.9.28 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
+            MARKETING_VERSION=2.9.37 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
       - name: Verify and package device IPA
         run: |
           set -euo pipefail
@@ -55,34 +56,16 @@ jobs:
           test -f "$APP/TuanHUSTiOS"
           xcrun lipo -archs "$APP/TuanHUSTiOS" | grep -w arm64
           /usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$APP/Info.plist" | grep -x iPhoneOS
+          test -s "$APP/nav/nav.js"
+          test -s "$APP/nav/ios.js"
+          /usr/libexec/PlistBuddy -c 'Print NSSpeechRecognitionUsageDescription' "$APP/Info.plist"
           mkdir -p Payload
           cp -R "$APP" Payload/
-          ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/TuanAuto-iOS-2.9.28-unsigned.ipa"
-          unzip -Z1 TuanAuto-iOS-2.9.28-unsigned.ipa | grep -Fx 'Payload/TuanHUSTiOS.app/TuanHUSTiOS'
-          shasum -a 256 TuanAuto-iOS-2.9.28-unsigned.ipa
+          ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/TuanAuto-iOS-2.9.37-unsigned.ipa"
+          unzip -Z1 TuanAuto-iOS-2.9.37-unsigned.ipa | grep -Fx 'Payload/TuanHUSTiOS.app/TuanHUSTiOS'
+          shasum -a 256 TuanAuto-iOS-2.9.37-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: TuanAuto-iOS-2.9.28-unsigned-device-IPA
-          path: TuanAuto-iOS-2.9.28-unsigned.ipa
+          name: TuanAuto-iOS-2.9.37-unsigned-device-IPA
+          path: TuanAuto-iOS-2.9.37-unsigned.ipa
           if-no-files-found: error
-  publish:
-    needs: device
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: TuanAuto-iOS-2.9.28-unsigned-device-IPA
-      - name: Publish iOS-only prerelease (not Android latest)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          TAG="ios-v2.9.28-build-$GITHUB_RUN_NUMBER"
-          gh release create "$TAG" TuanAuto-iOS-2.9.28-unsigned.ipa \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --latest=false \
-            --title "Tuấn Auto iOS 2.9.28 (unsigned device IPA)" \
-            --notes "Native ARM64 iPhone build. This IPA is unsigned: it must be signed with a valid Apple provisioning profile before installation. Android APK and releases are unchanged. Requires iOS 15 or later."

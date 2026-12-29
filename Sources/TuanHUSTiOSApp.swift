@@ -31,6 +31,9 @@ struct TravelData: Codable {
 }
 
 final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published private(set) var position: CLLocation?
+    private var spoken: [String:Date] = [:]
+    private var greeted = false
     @Published var data = TravelData()
     @Published private(set) var speed: Double?
     @Published private(set) var running = false
@@ -73,6 +76,7 @@ final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     func stop(_ message: String = "GPS đã dừng") {
         manager.stopUpdatingLocation()
+        position = nil
         running = false
         speed = nil
         last = nil
@@ -115,7 +119,13 @@ final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
         }
         last = point
+        if !greeted && data.preferences.sound {
+            greeted = true
+            let name=UserDefaults.standard.string(forKey:"driver") ?? ""
+            speak("Xin chào "+name+". Chúc bạn một chuyến đi an toàn.")
+        }
         speed = current.flatMap { $0.isFinite && $0 >= 0 && $0 <= 250 ? $0 : nil }
+        position = point
         status = over ? "Vượt mốc \(data.preferences.limit) km/h" : "GPS hoạt động · ±\(Int(point.horizontalAccuracy)) m"
         if over && data.preferences.sound && Date().timeIntervalSince(lastWarning) > 15 {
             lastWarning = Date()
@@ -123,9 +133,13 @@ final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
     func speak(_ message: String) {
+        guard Date().timeIntervalSince(spoken[message] ?? .distantPast)>10 else{return}
+        spoken[message]=Date()
         let utterance = AVSpeechUtterance(string: message)
         utterance.voice = AVSpeechSynthesisVoice(language: "vi-VN")
-        speaker.stopSpeaking(at: .immediate)
+        if let name=UserDefaults.standard.string(forKey:"voice"),!name.isEmpty,let v=AVSpeechSynthesisVoice(identifier:name){utterance.voice=v}
+        let rate=UserDefaults.standard.double(forKey:"rate")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(rate>0 ? rate : 1)
         speaker.speak(utterance)
     }
     func resetTrip() {
@@ -151,14 +165,54 @@ struct CarDashboard: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
     @State private var showReset = false
+    @State private var mapOpen=false
+    @State private var mapFull=false
+    @State private var ratio:CGFloat=0.4
+    @AppStorage("dial") private var dial = 0
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
     var body: some View {
+        VStack(spacing:0) {
+            if mapOpen {
+                HStack {
+                    Button("Đồng hồ"){mapOpen=false;mapFull=false}
+                    Spacer()
+                    Button(model.running ? "Dừng GPS":"Bật GPS"){if model.running {model.stop()} else {model.start()}}
+                    Spacer()
+                    Button(mapFull ? "Chia đôi":"Toàn màn"){mapFull.toggle()}
+                }.font(.subheadline.bold()).padding(.horizontal,12).frame(height:40)
+            }
+            GeometryReader { geo in
+                let wide=geo.size.width>geo.size.height
+                let part=mapFull ? CGFloat.zero : ratio
+                ZStack(alignment:.topLeading){
+                    dashboard.frame(width:mapOpen && wide ? geo.size.width*part : geo.size.width,
+                        height:mapOpen && !wide ? geo.size.height*part : geo.size.height)
+                        .clipped().opacity(mapFull ? 0:1).allowsHitTesting(!mapFull)
+                    if mapOpen {
+                        Navigator(drive:model)
+                            .frame(width:wide ? geo.size.width*(1-part):geo.size.width,
+                                   height:wide ? geo.size.height:geo.size.height*(1-part))
+                            .offset(x:wide ? geo.size.width*part:0,y:wide ? 0:geo.size.height*part)
+                        if !mapFull {
+                            Capsule().fill(aqua).frame(width:wide ? 5:54,height:wide ? 54:5).padding(10).contentShape(Rectangle())
+                                .position(x:wide ? geo.size.width*part:geo.size.width/2,y:wide ? geo.size.height/2:geo.size.height*part)
+                                .gesture(DragGesture(coordinateSpace:.named("panels")).onChanged { value in
+                                    let v=wide ? value.location.x/geo.size.width:value.location.y/geo.size.height
+                                    ratio=min(0.62,max(0.28,v))
+                                })
+                        }
+                    }
+                }.coordinateSpace(name:"panels")
+            }
+        }.background(navy.ignoresSafeArea()).tint(aqua)
+    }
+    private var dashboard:some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Tuấn Auto").font(.title2.bold())
-                        Text("CarDash · iOS 2.9.28").font(.caption).foregroundColor(.secondary)
+                        Text("CarDash · iOS 2.9.37").font(.caption).foregroundColor(.secondary)
                     }
                     Spacer()
                     TimelineView(.periodic(from: Date(), by: 1)) { context in
@@ -166,10 +220,28 @@ struct CarDashboard: View {
                     }
                     Button { showSettings = true } label: { Image(systemName: "gearshape.fill").font(.title2).padding(8) }
                 }
+                if !mapOpen {
+                    Button {
+                        if !model.running {model.start()}
+                        mapOpen=true
+                    } label: { Label("Tuấn Map · Tìm đường",systemImage:"location.fill").bold().frame(maxWidth:.infinity) }
+                    .buttonStyle(.borderedProminent).controlSize(.large).tint(aqua).foregroundColor(navy)
+                }
                 VStack(spacing: 14) {
                     ZStack {
+                        let accent = [aqua,Color.green,Color.orange,Color.cyan,Color.yellow,Color.mint,Color.pink,Color.indigo][dial % 8]
                         Circle().trim(from: 0, to: 0.75).stroke(panel.opacity(0.9), style: StrokeStyle(lineWidth: 19, lineCap: .round)).rotationEffect(.degrees(135))
-                        Circle().trim(from: 0, to: CGFloat(min((model.speed ?? 0) / 160, 1) * 0.75)).stroke(model.over ? Color.red : aqua, style: StrokeStyle(lineWidth: 19, lineCap: .round)).rotationEffect(.degrees(135))
+                        Circle().trim(from: 0, to: CGFloat(min((model.speed ?? 0) / 160, 1) * 0.75)).stroke(model.over ? Color.red : accent, style: StrokeStyle(lineWidth: 19, lineCap: .round)).rotationEffect(.degrees(135))
+                        if dial>=2 {
+                            ForEach(0..<33,id: \.self) { tick in
+                                Rectangle().fill(accent).frame(width:tick%4==0 ? 3:1,height:tick%4==0 ? 12:6)
+                                    .offset(y:-92).rotationEffect(.degrees(-135+Double(tick)*270/32))
+                            }
+                        }
+                        if dial%2==1 {
+                            Capsule().fill(accent).frame(width:5,height:33).offset(y:-86)
+                                .rotationEffect(.degrees(-135+min(1,(model.speed ?? 0)/160)*270))
+                        }
                         VStack(spacing: 5) {
                             Text(model.speed.map { String(Int($0.rounded())) } ?? "--")
                                 .font(.system(size: 76, weight: .heavy, design: .rounded)).monospacedDigit().foregroundColor(model.over ? .red : .white)
@@ -177,7 +249,9 @@ struct CarDashboard: View {
                             Text("\(model.data.preferences.limit)").font(.headline.bold()).foregroundColor(.black)
                                 .frame(width: 44, height: 44).background(Color.white).clipShape(Circle()).overlay(Circle().stroke(Color.red, lineWidth: 4))
                         }
-                    }.frame(width: 242, height: 242).frame(maxWidth: .infinity)
+                    }.frame(width: 212, height: 212).frame(maxWidth: .infinity)
+                    .contentShape(Rectangle()).onTapGesture{dial=(dial+1)%8}
+                    Text("Mốc cá nhân · Chạm để đổi mặt").font(.caption2).foregroundColor(.secondary)
                     Text(model.status).font(.footnote).foregroundColor(model.over ? .red : .secondary).multilineTextAlignment(.center)
                     HStack {
                         Button { model.running ? model.stop() : model.start() } label: {
@@ -192,6 +266,7 @@ struct CarDashboard: View {
                         metric("TỐC ĐỘ TB", String(format: "%.0f km/h", model.average))
                     }
                     Button("Lưu & đặt lại chuyến đi") { showReset = true }.font(.footnote.bold()).foregroundColor(aqua)
+                    Button("Tạm biệt"){model.speak("Tạm biệt. Hẹn gặp lại bạn trên chuyến đi tiếp theo.")}.foregroundColor(aqua)
                     Text("Mốc tốc độ do bạn nhập. Không thay thế đồng hồ xe hoặc biển báo. GPS chỉ ghi khi app đang mở.").font(.caption2).foregroundColor(.secondary)
                 }.padding(16).background(RoundedRectangle(cornerRadius: 22).fill(panel))
                 VStack(alignment: .leading, spacing: 12) {
@@ -200,6 +275,11 @@ struct CarDashboard: View {
                         mapTile("Apple Maps", "map.fill", "https://maps.apple.com/")
                         mapTile("Google Maps", "location.fill", "https://maps.google.com/")
                         mapTile("Waze", "arrow.triangle.turn.up.right.diamond.fill", "https://www.waze.com/live-map/")
+                    }
+                    HStack(spacing:8) {
+                        mapTile("YouTube","play.rectangle.fill","https://m.youtube.com/")
+                        mapTile("TikTok","music.note","https://www.tiktok.com/")
+                        mapTile("VTVgo","tv","https://vtvgo.vn/")
                     }
                 }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel))
                 VStack(alignment: .leading, spacing: 10) {
@@ -266,6 +346,10 @@ struct CarSettings: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: CarPreferences
     @State private var invalidDate = false
+    @State private var driver = UserDefaults.standard.string(forKey:"driver") ?? ""
+    @State private var rate = UserDefaults.standard.object(forKey:"rate") as? Double ?? 1.0
+    @State private var voice = UserDefaults.standard.string(forKey:"voice") ?? ""
+    @State private var tolerance = UserDefaults.standard.integer(forKey:"tolerance")
     let onSave: (CarPreferences) -> Void
     init(preferences: CarPreferences, onSave: @escaping (CarPreferences) -> Void) { _draft = State(initialValue: preferences); self.onSave = onSave }
     var body: some View {
@@ -275,7 +359,20 @@ struct CarSettings: View {
                     Stepper("Mốc: \(draft.limit) km/h", value: $draft.limit, in: 10...160, step: 5)
                     Toggle("Cảnh báo giọng nói", isOn: $draft.sound)
                 }
+                Section("Tuấn Map") {
+                    Stepper("Ngưỡng nhắc vượt biển: +\(tolerance) km/h",value:$tolerance,in:0...15)
+                    Text("Vị trí được dùng để tải dữ liệu OpenStreetMap. Khi bấm Đi, điểm đầu và đích được gửi đến OSRM. Biển báo chỉ hiện khi có dữ liệu.").font(.caption)
+                }
+                Section("Giọng nói") {
+                    Picker("Giọng Việt",selection:$voice) {
+                        Text("Hệ thống").tag("")
+                        ForEach(AVSpeechSynthesisVoice.speechVoices().filter{$0.language.hasPrefix("vi")},id:\.identifier){ v in Text(v.name).tag(v.identifier) }
+                    }
+                    Text("Tốc độ đọc \(Int((rate*100).rounded()))%")
+                    Slider(value:$rate,in:0.6...1.4,step:0.05)
+                }
                 Section("Xe") {
+                    TextField("Tên tài xế",text:$driver)
                     TextField("Biển số", text: $draft.plate)
                     TextField("Đăng kiểm: YYYY-MM-DD", text: $draft.inspection)
                     TextField("Bảo hiểm: YYYY-MM-DD", text: $draft.insurance)
@@ -288,6 +385,9 @@ struct CarSettings: View {
                     Button("Lưu") {
                         let dates = [draft.inspection, draft.insurance, draft.service]
                         if dates.contains(where: { !$0.isEmpty && parsedDate($0) == nil }) { invalidDate = true; return }
+                        let u=UserDefaults.standard
+                        u.set(driver,forKey:"driver");u.set(rate,forKey:"rate")
+                        u.set(voice,forKey:"voice");u.set(tolerance,forKey:"tolerance")
                         onSave(draft); dismiss()
                     }.font(.headline)
                 }
