@@ -3,6 +3,7 @@ import MapKit
 
 // Both displays use the same route, instructions and voice queue.
 enum CarLink {
+    static weak var bridge: Navigator.Bridge?
     static weak var screen: CarScene?
     static var points = [CLLocationCoordinate2D]()
     static var stop: (() -> Void)?
@@ -65,6 +66,11 @@ final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate, MKMapView
         map.userTrackingMode = .followWithHeading
         window.rootViewController = root
         template.mapDelegate = self
+        let recent = CPBarButton(title: "Gần đây") { [weak self, weak controller] _ in
+            guard let self = self, let controller = controller else { return }
+            self.showRecent(controller)
+        }
+        template.leadingNavigationBarButtons = [recent]
         func button(_ symbol: String, _ action: @escaping (CarScene) -> Void) -> CPMapButton {
             let b = CPMapButton { [weak self] _ in if let self = self { action(self) } }
             b.image = UIImage(systemName: symbol)
@@ -90,6 +96,41 @@ final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate, MKMapView
         map.delegate = nil
         window.rootViewController = nil
         self.window = nil
+    }
+
+    private func showRecent(_ controller: CPInterfaceController) {
+        guard let bridge = CarLink.bridge, let web = bridge.web else {
+            showPlaces([], controller, "Mở Tuấn Map trên iPhone khi đã đỗ xe")
+            return
+        }
+        web.evaluateJavaScript("JSON.parse(NavHost.recent()).slice(0, 8)") { [weak self, weak controller] result, _ in
+            guard let self = self, self.ready, let controller = controller else { return }
+            self.showPlaces(result as? [[Any]] ?? [], controller, "Chưa có điểm đến gần đây")
+        }
+    }
+
+    private func showPlaces(_ places: [[Any]], _ controller: CPInterfaceController, _ empty: String) {
+        var items = [CPListItem]()
+        for place in places {
+            guard place.count == 3, let lat = place[0] as? Double, let lon = place[1] as? Double,
+                  let name = place[2] as? String else { continue }
+            let item = CPListItem(text: name, detailText: "Dẫn đường")
+            item.handler = { [weak controller] _, done in
+                defer { done() }
+                guard let bridge = CarLink.bridge else { return }
+                if !bridge.drive.running { bridge.drive.start() }
+                controller?.popToRootTemplate(animated: true, completion: nil)
+                bridge.call("carDestination", [lat,lon,name])
+            }
+            items.append(item)
+        }
+        if items.isEmpty {
+            let info = CPListItem(text: empty, detailText: nil)
+            info.isEnabled = false
+            items.append(info)
+        }
+        let list = CPListTemplate(title: "Điểm đến gần đây", sections: [CPListSection(items: items)])
+        controller.pushTemplate(list, animated: true, completion: nil)
     }
 
     private func changeZoom(_ factor: Double) {

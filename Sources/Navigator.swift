@@ -24,6 +24,7 @@ struct Navigator: UIViewRepresentable {
     static func dismantleUIView(_ view: WKWebView, coordinator: Bridge) {
         view.configuration.userContentController.removeScriptMessageHandler(forName:"car")
         coordinator.cancel()
+        if CarLink.bridge === coordinator { CarLink.bridge = nil }
         coordinator.search?.cancel()
         CarLink.reset()
     }
@@ -45,7 +46,7 @@ struct Navigator: UIViewRepresentable {
                   let text = String(data:data,encoding:.utf8) else { return }
             web?.evaluateJavaScript("window."+name+".apply(null,"+text+")",completionHandler:nil)
         }
-        func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!) { ready=true;update() }
+        func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!) { ready=true;CarLink.bridge=self;update() }
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             decisionHandler(action.request.url?.isFileURL == true ? .allow : .cancel)
         }

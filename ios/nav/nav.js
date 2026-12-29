@@ -131,6 +131,10 @@ function showResults(items,history=false){
  }
  const cancel=document.createElement("button");cancel.textContent="Đóng";cancel.onclick=()=>{q.blur();box.hidden=true;statusText("Chọn điểm đến")};box.appendChild(cancel)
 }
+window.carDestination=(a,b,name)=>{
+ if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180)return;
+ stopTrip();choose([a,b],name);start()
+};
 function choose(p,name){
  steer(0);
  endMic();invalidate();
