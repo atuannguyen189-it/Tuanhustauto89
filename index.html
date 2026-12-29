@@ -324,7 +324,18 @@ details{border-width:1.5px!important}
 .showcase-card img{display:block!important;width:100%!important;height:auto!important;max-height:none!important;max-width:none!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:center!important}
 @media (max-width:760px){.showcase-grid{grid-template-columns:1fr!important}}
 </style>
-</head>
+<style>
+.wrap.hero{padding-inline:clamp(12px,3vw,22px)}.wrap.hero:before{left:0;right:0}
+.hero-row .downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(46vw,540px)}
+.hero-row .downloads .btn{padding:12px;text-align:center;white-space:normal;line-height:1.3;justify-content:center}
+.hero-row .downloads .btn#ios-download{flex-direction:column;display:flex;gap:2px;background:#12243e!important}
+#ios-download small{color:#d8ebff;font-size:13px;font-weight:500}
+.hero-row .downloads .btn:last-child{grid-column:1/-1}
+.hero-row .iphone-note{margin-top:16px;font-size:16px;color:#254465}
+@media(max-width:860px){.hero-row{grid-template-columns:minmax(0,1fr)}.hero-row .downloads{width:100%}}
+@media(max-width:365px){.top .wrap{padding-inline:10px;gap:6px}.top .brand{font-size:16px!important;white-space:nowrap}.top .brand img{width:32px;height:32px}}
+@media(max-width:500px){.hero-row .downloads .btn{font-size:14px;padding:10px 5px}.hero-row .downloads{gap:8px}.hero-row .iphone-note{font-size:15px}}
+</style></head>
 <body>
 <div class="bubble-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <header class="top"><div class="wrap">
@@ -339,15 +350,17 @@ details{border-width:1.5px!important}
 <div class="wrap hero">
   <h1>Đồng hồ tốc độ và giải trí ngay trên màn hình xe</h1>
   <div class="hero-row">
-    <p>Hiển thị tốc độ, biển giới hạn, nhiệt độ và khu vực đang đi. Chào khách lên xe, xem YouTube, TikTok, VTVgo, Zalo ngay trên màn hình xe. Chạy trên đầu Android và Android Auto.</p>
-    <div class="btns">
-      <a class="btn primary" id="dl" href="https://github.com/atuannguyen189-it/Tuanhustauto89/releases/latest/download/CarDash.apk">Tải ứng dụng (APK)</a>
+    <div><p>Hiển thị tốc độ, biển giới hạn, nhiệt độ và khu vực đang đi. Chào khách lên xe, xem YouTube, TikTok, VTVgo, Zalo ngay trên màn hình xe. Chạy trên đầu Android và Android Auto.</p>
+    <p class="iphone-note"><strong>Tuấn Auto cho iPhone</strong><br>Tuấn Map, đồng hồ GPS và chỉ đường bằng giọng nói. File IPA cho iOS 15 trở lên cần ký trước khi cài. Có thể dùng bản web ngay trong Safari.</p></div>
+    <div class="btns downloads">
+      <a class="btn primary" id="dl" href="https://github.com/atuannguyen189-it/Tuanhustauto89/releases/latest/download/CarDash.apk">Tải Android (APK)</a>
+      <a class="btn primary" id="ios-download" href="https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.37/TuanAuto-iOS-2.9.37-unsigned.ipa">Tải iOS (IPA)<small>2.9.37 · Chưa ký</small></a>
       <a class="btn ghost" href="https://atuannguyen189-it.github.io/Tuanhustauto89/KingInstaller.apk" download>Tải KingInstaller (APK)</a>
-      <a class="btn ghost" href="./ios/">Cài iOS (iPhone/iPad)</a>
+      <a class="btn ghost" href="./ios/">Dùng ngay trên Safari</a>
       <a class="btn ghost" href="https://zalo.me/0969846222" target="_blank" rel="noopener">Zalo 0969 846 222</a>
     </div>
   </div>
-  <div class="meta">Phiên bản mới nhất: <b id="ver">đang tải…</b> · Dành cho Android · Thành phố Bắc Ninh</div>
+  <div class="meta">Phiên bản mới nhất: <b id="ver">đang tải…</b> · Android và iPhone · Thành phố Bắc Ninh</div>
   <button class="download-count" type="button" aria-label="Số lượt tải về">
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span><b id="downloadCount">1000</b> lượt tải về</span>
