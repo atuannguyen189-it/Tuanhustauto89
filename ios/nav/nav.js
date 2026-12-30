@@ -158,11 +158,11 @@ window.lookup=function(text){
 };
 $("search").onsubmit=e=>{e.preventDefault();lookup($("q").value)};
 map.on("contextmenu",e=>{if(!route&&!busy){sequence++;choose([e.latlng.lat,e.latlng.lng],"Điểm đã chọn")}});
-map.on("dragstart",()=>{dragging=true;follow=false;resumeAt=0});
+map.on("dragstart",()=>{dragging=true;follow=false;resumeAt=0;steer(0);orient()});
 map.on("dragend",()=>{dragging=false;resumeAt=Date.now()+7000});
 map.on("zoomstart",()=>{if(!follow&&resumeAt)resumeAt=Date.now()+7000});
 $("plus").onclick=()=>{manualZoom();map.zoomIn()};$("minus").onclick=()=>{manualZoom();map.zoomOut()};
-$("center").onclick=()=>{follow=true;resumeAt=0;manualZoomUntil=0;if(fresh()&&route)guide();else if(fresh())map.setView(gps,17,{animate:false});else statusText("Chờ GPS chính xác")};
+$("center").onclick=()=>{dragging=false;follow=true;resumeAt=0;manualZoomUntil=0;if(fresh()&&route)guide();else if(fresh())map.setView(gps,17,{animate:false});else statusText("Chờ GPS chính xác")};
 function sendCar(...data){window.webkit?.messageHandlers?.car?.postMessage(['carMap',...data])}
 function stopTrip(){
  sendCar('clear');
