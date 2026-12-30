@@ -228,7 +228,7 @@ struct CarDashboard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Tuấn Auto").font(.title2.bold())
-                        Text("CarDash · iOS 2.9.37").font(.caption).foregroundColor(.secondary)
+                        Text("CarDash · iOS 2.9.38").font(.caption).foregroundColor(.secondary)
                     }
                     Spacer()
                     TimelineView(.periodic(from: Date(), by: 1)) { context in

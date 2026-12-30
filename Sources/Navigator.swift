@@ -98,7 +98,7 @@ struct Navigator: UIViewRepresentable {
                 guard a.count==3,let id=a[1] as? Int,let str=a[2] as? String,let url=URL(string:str),
                       url.scheme=="https",["router.project-osrm.org","overpass-api.de"].contains(url.host ?? "") else{return}
                 var req=URLRequest(url:url,timeoutInterval:16)
-                req.setValue("TuanAuto-iOS/2.9.37 (https://github.com/atuannguyen189-it/Tuanhustauto89)",forHTTPHeaderField:"User-Agent")
+                req.setValue("TuanAuto-iOS/2.9.38 (https://github.com/atuannguyen189-it/Tuanhustauto89)",forHTTPHeaderField:"User-Agent")
                 URLSession.shared.dataTask(with:req){ [weak self] data,res,_ in
                     var obj:Any=NSNull()
                     if let d=data,d.count<8000000,(res as? HTTPURLResponse)?.statusCode==200,let parsed=try? JSONSerialization.jsonObject(with:d) {obj=parsed}
