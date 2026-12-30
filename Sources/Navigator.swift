@@ -75,14 +75,25 @@ struct Navigator: UIViewRepresentable {
                 let request=MKLocalSearch.Request()
                 request.naturalLanguageQuery=String(q.prefix(160))
                 if let p=drive.position {request.region=MKCoordinateRegion(center:p.coordinate,latitudinalMeters:50000,longitudinalMeters:50000)}
-                search=MKLocalSearch(request:request)
-                search?.start { [weak self] result,_ in
+                func perform(_ scoped: Bool) {
+                    let active = MKLocalSearch(request:request)
+                    search=active
+                    active.start { [weak self, weak active] result,_ in
+                    guard let self = self, let active = active, self.search === active else { return }
+                    if scoped && (result?.mapItems.isEmpty ?? true) {
+                        request.region=MKCoordinateRegion()
+                        perform(false)
+                        return
+                    }
                     let rows:[[Any]]=(result?.mapItems ?? []).prefix(8).map { item in
                         let p=item.placemark
                         return [p.coordinate.latitude,p.coordinate.longitude,p.title ?? item.name ?? q]
                     }
-                    self?.call("reply",[id,rows])
+                    self.call("reply",[id,rows])
+                    self.search=nil
+                    }
                 }
+                perform(drive.position != nil)
             case "fetch":
                 guard a.count==3,let id=a[1] as? Int,let str=a[2] as? String,let url=URL(string:str),
                       url.scheme=="https",["router.project-osrm.org","overpass-api.de"].contains(url.host ?? "") else{return}

@@ -138,8 +138,9 @@ final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard Date().timeIntervalSince(spoken[message] ?? .distantPast)>10 else{return}
         spoken[message]=Date()
         let utterance = AVSpeechUtterance(string: message)
-        utterance.voice = AVSpeechSynthesisVoice(language: "vi-VN")
-        if let name=UserDefaults.standard.string(forKey:"voice"),!name.isEmpty,let v=AVSpeechSynthesisVoice(identifier:name){utterance.voice=v}
+        let candidates = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("vi") && $0.gender != .male }
+        let saved = UserDefaults.standard.string(forKey:"voice")
+        utterance.voice = candidates.first { $0.identifier == saved } ?? candidates.first { $0.gender == .female } ?? candidates.first
         let rate=UserDefaults.standard.double(forKey:"rate")
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(rate>0 ? rate : 1)
         speaker.speak(utterance)
@@ -163,6 +164,18 @@ struct TuanHUSTiOSApp: App {
 }
 
 struct CarDashboard: View {
+    @AppStorage("dashboardTheme") private var theme = 0
+    @ViewBuilder private var backdrop: some View {
+        switch theme {
+        case 1:
+            GeometryReader { geo in
+                Image("tet_hust").resizable().scaledToFill().frame(width:geo.size.width,height:geo.size.height).clipped()
+            }
+        case 2: LinearGradient(colors:[navy,Color(red:0.02,green:0.4,blue:0.47)],startPoint:.topLeading,endPoint:.bottomTrailing)
+        case 3: LinearGradient(colors:[Color(red:0.54,green:0.19,blue:0.1),navy],startPoint:.top,endPoint:.bottom)
+        default: navy
+        }
+    }
     @ObservedObject var model: DriveModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
@@ -207,7 +220,7 @@ struct CarDashboard: View {
                     }
                 }.coordinateSpace(name:"panels")
             }
-        }.background(navy.ignoresSafeArea()).tint(aqua)
+        }.background(backdrop.ignoresSafeArea()).tint(aqua)
     }
     private var dashboard:some View {
         ScrollView {
@@ -271,7 +284,7 @@ struct CarDashboard: View {
                     Button("Lưu & đặt lại chuyến đi") { showReset = true }.font(.footnote.bold()).foregroundColor(aqua)
                     Button("Tạm biệt"){model.speak("Tạm biệt. Hẹn gặp lại bạn trên chuyến đi tiếp theo.")}.foregroundColor(aqua)
                     Text("Mốc tốc độ do bạn nhập. Không thay thế đồng hồ xe hoặc biển báo. GPS chỉ ghi khi app đang mở.").font(.caption2).foregroundColor(.secondary)
-                }.padding(16).background(RoundedRectangle(cornerRadius: 22).fill(panel))
+                }.padding(16).background(RoundedRectangle(cornerRadius: 22).fill(panel.opacity(theme == 0 ? 1 : 0.73)))
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Ứng dụng nhanh").font(.headline)
                     HStack(spacing: 8) {
@@ -284,14 +297,14 @@ struct CarDashboard: View {
                         mapTile("TikTok","music.note","https://www.tiktok.com/")
                         mapTile("VTVgo","tv","https://vtvgo.vn/")
                     }
-                }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel))
+                }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel.opacity(theme == 0 ? 1 : 0.73)))
                 VStack(alignment: .leading, spacing: 10) {
                     HStack { Text("Thông tin xe").font(.headline); Spacer(); Button("Cài đặt") { showSettings = true }.font(.footnote.bold()).foregroundColor(aqua) }
                     info("Biển số", model.data.preferences.plate.isEmpty ? "Chưa thiết lập" : model.data.preferences.plate)
                     info("Đăng kiểm", due(model.data.preferences.inspection))
                     info("Bảo hiểm", due(model.data.preferences.insurance))
                     info("Bảo dưỡng", due(model.data.preferences.service))
-                }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel))
+                }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel.opacity(theme == 0 ? 1 : 0.73)))
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Nhật ký chuyến đi").font(.headline)
                     if model.data.history.isEmpty { Text("Chưa có chuyến đi được lưu.").font(.footnote).foregroundColor(.secondary) }
@@ -299,10 +312,10 @@ struct CarDashboard: View {
                         HStack { Text(trip.date, style: .date).font(.caption); Spacer(); Text(String(format: "%.2f km", trip.km)).bold(); Text(duration(trip.seconds)).font(.caption) }
                         Divider()
                     }
-                }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel))
+                }.padding(16).background(RoundedRectangle(cornerRadius: 20).fill(panel.opacity(theme == 0 ? 1 : 0.73)))
                 Text("CarPlay thử nghiệm · cần quyền của Apple. Không thao tác khi đang lái xe.").font(.caption2).foregroundColor(.secondary).frame(maxWidth: .infinity)
             }.padding(16).frame(maxWidth: 700).frame(maxWidth: .infinity)
-        }.background(navy.ignoresSafeArea()).tint(aqua)
+        }.background(backdrop.ignoresSafeArea()).tint(aqua)
         .sheet(isPresented: $showSettings) { CarSettings(preferences: model.data.preferences) { model.setPreferences($0) } }
         .alert("Lưu và đặt lại chuyến đi?", isPresented: $showReset) {
             Button("Hủy", role: .cancel) {}
@@ -351,13 +364,22 @@ struct CarSettings: View {
     @State private var invalidDate = false
     @State private var driver = UserDefaults.standard.string(forKey:"driver") ?? ""
     @State private var rate = UserDefaults.standard.object(forKey:"rate") as? Double ?? 1.0
-    @State private var voice = UserDefaults.standard.string(forKey:"voice") ?? ""
+    @State private var theme = UserDefaults.standard.integer(forKey:"dashboardTheme")
+    @State private var voice = UserDefaults.standard.string(forKey:"voice").flatMap { AVSpeechSynthesisVoice(identifier:$0)?.gender == .male ? nil : $0 } ?? ""
     @State private var tolerance = UserDefaults.standard.integer(forKey:"tolerance")
     let onSave: (CarPreferences) -> Void
     init(preferences: CarPreferences, onSave: @escaping (CarPreferences) -> Void) { _draft = State(initialValue: preferences); self.onSave = onSave }
     var body: some View {
         NavigationView {
             Form {
+                Section("Giao diện") {
+                    Picker("Chủ đề", selection:$theme) {
+                        Text("Xanh đêm").tag(0)
+                        Text("Tết đoàn viên").tag(1)
+                        Text("Biển san hô").tag(2)
+                        Text("Hoàng hôn").tag(3)
+                    }
+                }
                 Section("Tốc độ") {
                     Stepper("Mốc: \(draft.limit) km/h", value: $draft.limit, in: 10...160, step: 5)
                     Toggle("Cảnh báo giọng nói", isOn: $draft.sound)
@@ -369,7 +391,7 @@ struct CarSettings: View {
                 Section("Giọng nói") {
                     Picker("Giọng Việt",selection:$voice) {
                         Text("Hệ thống").tag("")
-                        ForEach(AVSpeechSynthesisVoice.speechVoices().filter{$0.language.hasPrefix("vi")},id:\.identifier){ v in Text(v.name).tag(v.identifier) }
+                        ForEach(AVSpeechSynthesisVoice.speechVoices().filter{$0.language.hasPrefix("vi") && $0.gender != .male},id:\.identifier){ v in Text(v.name).tag(v.identifier) }
                     }
                     Text("Tốc độ đọc \(Int((rate*100).rounded()))%")
                     Slider(value:$rate,in:0.6...1.4,step:0.05)
@@ -390,7 +412,7 @@ struct CarSettings: View {
                         if dates.contains(where: { !$0.isEmpty && parsedDate($0) == nil }) { invalidDate = true; return }
                         let u=UserDefaults.standard
                         u.set(driver,forKey:"driver");u.set(rate,forKey:"rate")
-                        u.set(voice,forKey:"voice");u.set(tolerance,forKey:"tolerance")
+                        u.set(theme,forKey:"dashboardTheme");u.set(voice,forKey:"voice");u.set(tolerance,forKey:"tolerance")
                         onSave(draft); dismiss()
                     }.font(.headline)
                 }

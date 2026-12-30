@@ -113,7 +113,7 @@ function signs(a,b,acc,speed,h,tol){
    if(![5,7].includes(p[2])||m<15||t.direction&&t.direction!==dir||t["traffic_signals:direction"]&&t["traffic_signals:direction"]!==dir)continue;
    items.push([...p,Math.round(m)]);seen.set(id,m);
    if(prior.get(id)>m+1&&Date.now()-lastWarn>12000&&m<Math.max(85,speed*3.6)&&Date.now()-(spoken.get(id)||0)>120000){
-    say("Phía trước, "+p[3],id);lastWarn=Date.now()
+    say(p[2]===7?"Đến đoạn đường giao nhau có đèn tín hiệu, bạn chú ý quan sát.":"Phía trước, "+p[3],id);lastWarn=Date.now()
    }
   }
   const q=w.geometry[i],r=w.geometry[i+(fw?1:-1)];if(r)m+=distance(q.lat,q.lon,r.lat,r.lon)

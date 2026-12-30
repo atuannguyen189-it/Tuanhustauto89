@@ -8,6 +8,7 @@ const tiles=L.tileLayer(satellite?imagery:streets,{maxZoom:19,keepBuffer:2,updat
 window.addEventListener("resize",()=>{fitViewport();map.invalidateSize()});
 let gps,stamp=0,here,pin,target,route,line,sequence=0,callback,follow=true,sound=true,off=0,lastTry=0,busy=false;
 const fresh=()=>gps&&Date.now()-stamp<6500,metres=(a,b)=>L.latLng(a).distanceTo(b);
+let resumeAt=0,dragging=false;
 let heading=0,headingKnown=false,rotation=0,manualZoomUntil=0,kmh=null,anchorFix=null;
 const panel=$("map");
 function fitViewport(){
@@ -61,7 +62,7 @@ function track(p,turn){
 }
 function updateHeading(p,accuracy,course){
  let angle=Number.isFinite(course)?course:null;
- if(!anchorFix||Date.now()-anchorFix.time>6000)anchorFix={p,accuracy,time:Date.now()};
+ if(!anchorFix||Date.now()-anchorFix.time>15000)anchorFix={p,accuracy,time:Date.now()};
  const prev=anchorFix.p;
  if(metres(prev,p)>Math.max(8,accuracy+anchorFix.accuracy)){
   if(angle===null&&(kmh===null||kmh>5))angle=Math.atan2((p[1]-prev[1])*Math.cos(p[0]*Math.PI/180),p[0]-prev[0])*180/Math.PI;
@@ -73,7 +74,7 @@ function updateHeading(p,accuracy,course){
   headingKnown=true
  }
 }
-function manualZoom(){manualZoomUntil=Date.now()+18000}
+function manualZoom(){manualZoomUntil=Date.now()+7000}
 $("traffic").onclick=()=>{
  const center=map.getCenter();
  NavHost.traffic(center.lat,center.lng)
@@ -104,7 +105,7 @@ $("recent").onclick=()=>{
  const open=!box.hidden&&box.historyMode;
  endMic();invalidate();q.blur();if(!open)suggest("",true)
 };
-q.onfocus=()=>{if(!busy&&!route){endMic();invalidate();suggest(q.value||"")}};
+q.onfocus=()=>{if(!busy&&!route&&!callback){endMic();invalidate();suggest(q.value||"")}};
 q.oninput=()=>{endMic();invalidate();$("go").hidden=true;suggest(q.value)};
 mic.onclick=()=>{q.blur();invalidate();NavHost.addressMic()};
 window.addressState=(state,text="")=>{
@@ -150,17 +151,22 @@ window.lookup=function(text){
  const ll=text.split(",").map(Number);
  if(/^[-+]?\d+(\.\d+)?\s*,\s*[-+]?\d+(\.\d+)?$/.test(text)&&Math.abs(ll[0])<=85&&Math.abs(ll[1])<=180)return choose(ll,text);
  statusText("Đang tìm địa điểm…");callback=items=>{if(items&&items.length){statusText("Chọn địa chỉ");showResults(items)}else {statusText("Không tìm thấy. Thử địa chỉ khác.");suggest(text,false,true)}};
- NavHost.find(++sequence,text)
+ const id=++sequence;
+ const timeout=setTimeout(()=>{if(id===sequence&&callback){callback=null;statusText("Tìm kiếm quá lâu. Thử lại hoặc chọn địa chỉ đã lưu.");suggest(text,false,true)}},12000);
+ const done=callback;callback=items=>{clearTimeout(timeout);done(items)};
+ try{NavHost.find(id,text)}catch(e){window.reply(id,[])}
 };
 $("search").onsubmit=e=>{e.preventDefault();lookup($("q").value)};
 map.on("contextmenu",e=>{if(!route&&!busy){sequence++;choose([e.latlng.lat,e.latlng.lng],"Điểm đã chọn")}});
-map.on("dragstart",()=>{follow=false;steer(0);orient()});
+map.on("dragstart",()=>{dragging=true;follow=false;resumeAt=0});
+map.on("dragend",()=>{dragging=false;resumeAt=Date.now()+7000});
+map.on("zoomstart",()=>{if(!follow&&resumeAt)resumeAt=Date.now()+7000});
 $("plus").onclick=()=>{manualZoom();map.zoomIn()};$("minus").onclick=()=>{manualZoom();map.zoomOut()};
-$("center").onclick=()=>{follow=true;manualZoomUntil=0;if(fresh()&&route)guide();else if(fresh())map.setView(gps,17,{animate:false});else statusText("Chờ GPS chính xác")};
+$("center").onclick=()=>{follow=true;resumeAt=0;manualZoomUntil=0;if(fresh()&&route)guide();else if(fresh())map.setView(gps,17,{animate:false});else statusText("Chờ GPS chính xác")};
 function sendCar(...data){window.webkit?.messageHandlers?.car?.postMessage(['carMap',...data])}
 function stopTrip(){
  sendCar('clear');
- cancelWait();endMic();steer(0);manualZoomUntil=0;
+ cancelWait();endMic();follow=true;resumeAt=0;steer(0);manualZoomUntil=0;
  NavHost.cancelCue();
  sequence++;callback=null;route=null;busy=false;off=0;target=null;
  if(line)line.remove();if(pin)pin.remove();
@@ -215,7 +221,7 @@ function start(){
  callback=result=>{
  busy=false;
  try{route=prepare(result)}catch(e){route=null;if(line)line.remove();$("guide").hidden=true;$("go").hidden=$("search").hidden=false;statusText("Chưa có tuyến ô tô. Kiểm tra mạng hoặc đổi điểm.");return}
- sendCar("route",route.pts);if(line)line.remove();line=L.layerGroup([L.polyline(route.pts,{color:"white",weight:11,opacity:.92}),L.polyline(route.pts,{color:"#075be2",weight:7})]).addTo(map);off=0;follow=true;orient();
+ sendCar("route",route.pts);if(line)line.remove();line=L.layerGroup([L.polyline(route.pts,{color:"white",weight:11,opacity:.92}),L.polyline(route.pts,{color:"#075be2",weight:7})]).addTo(map);off=0;follow=true;manualZoomUntil=0;resumeAt=0;orient();
  if(fresh()){map.setView(gps,17,{animate:false});guide()}else $("cue").textContent="Chờ GPS"
  };
  NavHost.route(++sequence,...gps,...target)
@@ -266,11 +272,14 @@ window.fix=(a,b,accuracy,age=0,speed=null,course=null,tol=0)=>{
  const first=!here;gps=[a,b];stamp=Date.now()-age;
  kmh=Number.isFinite(speed)?speed:null;tolerance=tol;speedColor();
  $("velocity").textContent=kmh===null?"—":String(Math.floor(kmh));
+ if(!dragging&&resumeAt&&Date.now()>=resumeAt&&(route||!target)&&(kmh>=4||kmh===null)){
+   follow=true;resumeAt=0;manualZoomUntil=0
+ }
  updateHeading(gps,accuracy,course);
  if(!here)here=carMarker(gps);
  here.setLatLng(gps);orient();
  if(waiting){cancelWait();start();return}
- if(follow&&!route&&kmh>=6&&headingKnown){track(gps,500)}
+ if(follow&&!route&&(kmh>=4||kmh===null&&headingKnown)){track(gps,500)}
  else if(follow&&!route){
    if(first)map.setView(gps,16,{animate:false});
    else if(map.getCenter().distanceTo(gps)>0.7)map.panTo(gps,{animate:false})
