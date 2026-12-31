@@ -217,7 +217,7 @@ final class CarScene: UIResponder, CPTemplateApplicationSceneDelegate, MKMapView
             lastPoint = point
         }
         if session == nil {
-            let choice = CPRouteChoice(summaryVariants: ["Tuấn Map"], additionalInformationVariants: ["Ô tô"], selectionSummaryVariants: ["Tuấn Map"])
+            let choice = CPRouteChoice(summaryVariants: ["Tuấn Map"], additionalInformationVariants: ["Dẫn đường"], selectionSummaryVariants: ["Tuấn Map"])
             let item = MKMapItem(placemark: MKPlacemark(coordinate: destination))
             item.name = "Điểm đến"
             let current = CPTrip(origin: .forCurrentLocation(), destination: item, routeChoices: [choice])

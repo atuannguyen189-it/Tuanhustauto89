@@ -38,5 +38,5 @@ targets:
       INFOPLIST_KEY_CFBundleDisplayName: "Tuấn HUST"
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
       INFOPLIST_KEY_UIRequiresFullScreen: NO
-      INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Dùng vị trí để đo tốc độ, dẫn đường và tải biển báo qua OpenStreetMap. Khi bấm Đi, vị trí và điểm đến được gửi đến OSRM."
+      INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Dùng vị trí để đo tốc độ, dẫn đường và tải biển báo qua OpenStreetMap. Khi bấm Đi, vị trí và điểm đến được gửi đến Valhalla."
       INFOPLIST_KEY_NSMicrophoneUsageDescription: "Cho phép microphone để sử dụng tính năng nhận dạng giọng nói."

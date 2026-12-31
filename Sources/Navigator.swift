@@ -96,8 +96,11 @@ struct Navigator: UIViewRepresentable {
                 perform(drive.position != nil)
             case "fetch":
                 guard a.count==3,let id=a[1] as? Int,let str=a[2] as? String,let url=URL(string:str),
-                      url.scheme=="https",["router.project-osrm.org","overpass-api.de"].contains(url.host ?? "") else{return}
+                      url.scheme=="https",["valhalla1.openstreetmap.de","overpass-api.de"].contains(url.host ?? "") else{return}
                 var req=URLRequest(url:url,timeoutInterval:16)
+                if url.host=="valhalla1.openstreetmap.de" {
+                    req.setValue("com.tuanhust.cardash",forHTTPHeaderField:"X-Client-Id")
+                }
                 req.setValue("TuanAuto-iOS/2.9.38 (https://github.com/atuannguyen189-it/Tuanhustauto89)",forHTTPHeaderField:"User-Agent")
                 URLSession.shared.dataTask(with:req){ [weak self] data,res,_ in
                     var obj:Any=NSNull()

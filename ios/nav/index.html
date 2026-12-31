@@ -1,5 +1,5 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: https://tile.openstreetmap.org https://services.arcgisonline.com; connect-src https://router.project-osrm.org https://overpass-api.de https://nominatim.openstreetmap.org; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: https://tile.openstreetmap.org https://services.arcgisonline.com; connect-src https://valhalla1.openstreetmap.de https://overpass-api.de https://nominatim.openstreetmap.org; base-uri 'none'">
 <link rel="stylesheet" href="leaflet.css"><style>
 *{box-sizing:border-box}body{margin:0;color:white;font:15px sans-serif;background:#e6efec}#map{position:fixed;inset:0}form,#guide,#results,#foot,#tools{position:fixed;z-index:1000;display:flex;gap:6px}form,#guide,#results,#foot,button{border-radius:15px;background:#0c2932;box-shadow:0 2px 12px #001a2444}form,#guide,#results{top:10px;left:10px;width:min(440px,calc(100% - 20px));padding:6px}form{align-items:center}b{color:#64f6ca;white-space:nowrap;margin:0 5px}input,button{font:inherit;border:none;border-radius:10px;padding:10px;min-height:40px}input{width:0;min-width:0;flex:1;background:#f5fbfe}button{color:white;font-weight:600}form button,#go{background:#00755e}#results{top:68px;flex-direction:column;max-height:calc(100% - 86px);overflow:auto}#results button{text-align:left;font-weight:400;background:#173c47;flex:none}#tools{right:10px;bottom:48px;flex-direction:column}#guide{align-items:center;background:#00594f;padding:10px}#cue{flex:1;font-size:18px;font-weight:700}#foot{bottom:21px;left:10px;max-width:calc(100% - 76px);align-items:center;padding:8px 10px;font-size:13px}#status{overflow-wrap:anywhere}#credit{position:fixed;bottom:0;right:0;background:#fffe;color:#143546;font-size:10px;padding:2px 5px;z-index:999}[hidden]{display:none!important}@media(max-height:300px){#tools{bottom:20px;flex-direction:row}#foot{max-width:calc(100% - 155px)}#guide{font-size:14px}#cue{font-size:15px}}
 #map{background:#e3eae4}#search{width:min(520px,calc(100% - 20px))}
@@ -55,11 +55,16 @@ body{overflow:hidden}
  #foot{max-width:calc(100% - 90px)}
 }
 #speedBox[data-over="true"]{background:#be202a;color:white;border-color:white}
+#vehicle{flex:none;background:#106952;border:1px solid #78ead0;white-space:nowrap;padding:6px 8px;font-size:13px}
+#search input{min-width:0;flex:1}#search{gap:4px}
+#tileNote{max-width:calc(100% - 90px);padding:5px 9px;bottom:87px}
+@media(max-width:530px){#search b{display:none}}
+@media(max-width:350px){#search{padding:5px;gap:3px}#search button{padding:5px;font-size:12px}}
 </style></head><body><div id="map"></div>
-<form id="search"><b>Tuấn Map</b><input id="q" autocomplete="off" placeholder="Địa điểm hoặc tọa độ" maxlength="160" aria-label="Điểm đến"><button type="button" id="mic" aria-label="Nói địa chỉ" aria-pressed="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3" fill="currentColor"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg></button><button>Tìm</button><button type="button" id="recent" aria-label="Lịch sử tìm kiếm">↺</button></form>
+<form id="search"><b>Tuấn Map</b><button type="button" id="vehicle" aria-label="Đổi phương tiện">Ô tô</button><input id="q" autocomplete="off" placeholder="Địa điểm hoặc tọa độ" maxlength="160" aria-label="Điểm đến"><button type="button" id="mic" aria-label="Nói địa chỉ" aria-pressed="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3" fill="currentColor"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg></button><button>Tìm</button><button type="button" id="recent" aria-label="Lịch sử tìm kiếm">↺</button></form>
 <div id="results" hidden></div>
 <div id="guide" hidden><strong id="arrow" aria-hidden="true">↑</strong><div id="cue" aria-live="polite"></div><button id="sound">Loa bật</button><button id="stop">Dừng</button></div>
 <div id="signs"><span id="speedBox"><span id="velocity">—</span>km/h</span><span id="speedSign" hidden></span><span id="nextSign" hidden></span></div><button id="tileNote" hidden></button><div id="tools"><button id="traffic" aria-label="Mở giao thông Google Maps">Giao<br>thông</button><button id="base" aria-label="Chế độ vệ tinh">Vệ tinh</button><button id="plus">＋</button><button id="minus">−</button><button id="center">GPS</button></div>
 <div id="foot"><span id="status">Chờ GPS · Nhấn giữ bản đồ để chọn điểm đến</span><button id="go" hidden>Đi</button></div>
-<div id="credit">© OpenStreetMap contributors · ODbL · OSRM</div>
+<div id="credit">© OpenStreetMap contributors · ODbL · Valhalla</div>
 <script src="leaflet.js"></script><script src="ios.js"></script><script src="nav.js"></script></body></html>

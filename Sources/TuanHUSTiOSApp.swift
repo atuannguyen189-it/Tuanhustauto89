@@ -134,14 +134,18 @@ final class DriveModel: NSObject, ObservableObject, CLLocationManagerDelegate {
             speak("Bạn đang vượt mốc tốc độ \(data.preferences.limit) ki lô mét một giờ")
         }
     }
-    func speak(_ message: String) {
-        guard Date().timeIntervalSince(spoken[message] ?? .distantPast)>10 else{return}
-        spoken[message]=Date()
+    func speak(_ message: String, preview: (String,Double,Double)? = nil) {
+        if preview == nil {
+            guard Date().timeIntervalSince(spoken[message] ?? .distantPast)>10 else{return}
+            spoken[message]=Date()
+        }
         let utterance = AVSpeechUtterance(string: message)
         let candidates = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("vi") && $0.gender != .male }
-        let saved = UserDefaults.standard.string(forKey:"voice")
+        let saved = preview?.0 ?? UserDefaults.standard.string(forKey:"voice")
         utterance.voice = candidates.first { $0.identifier == saved } ?? candidates.first { $0.gender == .female } ?? candidates.first
-        let rate=UserDefaults.standard.double(forKey:"rate")
+        let pitch=preview?.2 ?? UserDefaults.standard.double(forKey:"pitch")
+        utterance.pitchMultiplier = Float(pitch>0 ? pitch : 1)
+        let rate=preview?.1 ?? UserDefaults.standard.double(forKey:"rate")
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(rate>0 ? rate : 1)
         speaker.speak(utterance)
     }
@@ -363,6 +367,7 @@ struct CarSettings: View {
     @State private var draft: CarPreferences
     @State private var invalidDate = false
     @State private var driver = UserDefaults.standard.string(forKey:"driver") ?? ""
+    @State private var pitch = UserDefaults.standard.object(forKey:"pitch") as? Double ?? 1.0
     @State private var rate = UserDefaults.standard.object(forKey:"rate") as? Double ?? 1.0
     @State private var theme = UserDefaults.standard.integer(forKey:"dashboardTheme")
     @State private var voice = UserDefaults.standard.string(forKey:"voice").flatMap { AVSpeechSynthesisVoice(identifier:$0)?.gender == .male ? nil : $0 } ?? ""
@@ -386,7 +391,7 @@ struct CarSettings: View {
                 }
                 Section("Tuấn Map") {
                     Stepper("Ngưỡng nhắc vượt biển: +\(tolerance) km/h",value:$tolerance,in:0...15)
-                    Text("Vị trí được dùng để tải dữ liệu OpenStreetMap. Khi bấm Đi, điểm đầu và đích được gửi đến OSRM. Biển báo chỉ hiện khi có dữ liệu.").font(.caption)
+                    Text("Vị trí được dùng để tải dữ liệu OpenStreetMap. Khi bấm Đi, điểm đầu và đích được gửi đến Valhalla. Biển báo chỉ hiện khi có dữ liệu.").font(.caption)
                 }
                 Section("Giọng nói") {
                     Picker("Giọng Việt",selection:$voice) {
@@ -395,6 +400,16 @@ struct CarSettings: View {
                     }
                     Text("Tốc độ đọc \(Int((rate*100).rounded()))%")
                     Slider(value:$rate,in:0.6...1.4,step:0.05)
+                    Text("Cao độ \(Int((pitch*100).rounded()))%")
+                    Slider(value:$pitch,in:0.85...1.15,step:0.01)
+                    Button("Thử giọng nhẹ, rõ chữ") {
+                        rate=0.92
+                        pitch=0.97
+                        DriveModel.shared.speak("Xin kính chào quý khách. Xe đã đến điểm dừng.",preview:(voice,0.92,0.97))
+                    }
+                    Button("Nghe thử giọng đang chỉnh") {
+                        DriveModel.shared.speak("Xin kính chào quý khách. Xe đã đến điểm dừng.",preview:(voice,rate,pitch))
+                    }
                 }
                 Section("Xe") {
                     TextField("Tên tài xế",text:$driver)
@@ -411,7 +426,7 @@ struct CarSettings: View {
                         let dates = [draft.inspection, draft.insurance, draft.service]
                         if dates.contains(where: { !$0.isEmpty && parsedDate($0) == nil }) { invalidDate = true; return }
                         let u=UserDefaults.standard
-                        u.set(driver,forKey:"driver");u.set(rate,forKey:"rate")
+                        u.set(driver,forKey:"driver");u.set(rate,forKey:"rate");u.set(pitch,forKey:"pitch")
                         u.set(theme,forKey:"dashboardTheme");u.set(voice,forKey:"voice");u.set(tolerance,forKey:"tolerance")
                         onSave(draft); dismiss()
                     }.font(.headline)

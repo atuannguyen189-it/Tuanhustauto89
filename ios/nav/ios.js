@@ -21,6 +21,7 @@ function say(t,key){
 function stop(){voiceGen++;voice?.abort();voice=null;if(native)post("stop")}
 let cue=0;
 window.NavHost={
+ motorcycle:()=>read("twoWheels",false),setMotorcycle:on=>write("twoWheels",on),
  satellite:()=>read("sat",true),setSatellite:x=>write("sat",x),
  recent:()=>JSON.stringify(read("places",[])),queries:()=>JSON.stringify(read("queries",[])),
  rememberQuery:q=>write("queries",[q,...read("queries",[]).filter(v=>v.toLowerCase()!==q.toLowerCase())].slice(0,15)),
@@ -34,10 +35,9 @@ window.NavHost={
   try{const a=await json("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=vi&q="+encodeURIComponent(q));
    reply(id,a.map(p=>[+p.lat,+p.lon,p.display_name]))}catch{reply(id,[])}
  },
- async route(id,a,b,c,d){
-  try{const data=await json("https://router.project-osrm.org/route/v1/driving/"+b+","+a+";"+d+","+c+"?alternatives=true&steps=true&overview=full&geometries=geojson&radiuses=60;250");
-   reply(id,data.routes.filter(x=>x.duration>0&&x.geometry&&x.legs?.[0]?.steps?.length).sort((x,y)=>x.duration-y.duration)[0]||null)
-  }catch{reply(id,null)}
+ async route(id,payload){
+  try{reply(id,await json("https://valhalla1.openstreetmap.de/route?json="+encodeURIComponent(payload)))}
+  catch{reply(id,null)}
  },
  stopAddress:stop,
  addressMic(){
