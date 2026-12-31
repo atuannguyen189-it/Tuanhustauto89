@@ -1,6 +1,6 @@
 {
-  "versionName": "2.9.38",
-  "versionCode": 152,
-  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.38/CarDash.apk",
-  "notes": "Cải thiện giọng đọc và cảnh báo đèn tín hiệu. Tuấn Map tìm địa chỉ ổn định hơn, tự bám xe sau khi kéo bản đồ. Thêm 3 chủ đề, gồm Tết đoàn viên. IPA thử nghiệm chưa ký, chưa dùng được trên CarPlay."
+  "versionName": "2.9.39",
+  "versionCode": 153,
+  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.39/CarDash.apk",
+  "notes": "Tuấn Map có chế độ Ô tô và Xe máy. Giảm báo lỗi nền bản đồ. Thêm chỉnh cao độ, nghe thử giọng và giữ nguyên bản thu tạm biệt. IPA thử nghiệm chưa ký, chưa dùng được trên CarPlay."
 }
