@@ -101,7 +101,7 @@ struct Navigator: UIViewRepresentable {
                 if url.host=="valhalla1.openstreetmap.de" {
                     req.setValue("com.tuanhust.cardash",forHTTPHeaderField:"X-Client-Id")
                 }
-                req.setValue("TuanAuto-iOS/2.9.38 (https://github.com/atuannguyen189-it/Tuanhustauto89)",forHTTPHeaderField:"User-Agent")
+                req.setValue("TuanAuto-iOS/2.9.39 (https://github.com/atuannguyen189-it/Tuanhustauto89)",forHTTPHeaderField:"User-Agent")
                 URLSession.shared.dataTask(with:req){ [weak self] data,res,_ in
                     var obj:Any=NSNull()
                     if let d=data,d.count<8000000,(res as? HTTPURLResponse)?.statusCode==200,let parsed=try? JSONSerialization.jsonObject(with:d) {obj=parsed}

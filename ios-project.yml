@@ -29,8 +29,8 @@ targets:
       ALWAYS_SEARCH_USER_PATHS: NO
       PRODUCT_NAME: "TuanHUSTiOS"
       PRODUCT_BUNDLE_IDENTIFIER: com.tuanhust.cardash
-      MARKETING_VERSION: "2.9.38"
-      CURRENT_PROJECT_VERSION: "152"
+      MARKETING_VERSION: "2.9.39"
+      CURRENT_PROJECT_VERSION: "153"
       INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Nhận dạng địa chỉ khi bạn chạm nút micro trong Tuấn Map."
       SWIFT_VERSION: "5.0"
       GENERATE_INFOPLIST_FILE: YES
