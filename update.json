@@ -1,6 +1,6 @@
 {
-  "versionName": "2.9.39",
-  "versionCode": 153,
-  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.39/CarDash.apk",
-  "notes": "Tuấn Map có chế độ Ô tô và Xe máy. Giảm báo lỗi nền bản đồ. Thêm chỉnh cao độ, nghe thử giọng và giữ nguyên bản thu tạm biệt. IPA thử nghiệm chưa ký, chưa dùng được trên CarPlay."
+  "versionName": "2.9.48",
+  "versionCode": 162,
+  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.48/CarDash.apk",
+  "notes": "Sửa lệnh tìm và phát nhạc TuấnTube, tạm dừng và phát tiếp. Thêm tùy chọn màn hình riêng cho hành khách trong Cài đặt → Hệ thống → Video. Chỉ dùng chế độ này trên màn hình riêng ngoài tầm nhìn tài xế. Cải thiện chỉ dẫn Tuấn Map, xử lý quyền GPS và mic, nhắc hạn xe, khôi phục số km và kiểm tra cập nhật."
 }
