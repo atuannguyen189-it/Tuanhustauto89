@@ -1,6 +1,6 @@
 {
-  "versionName": "2.9.49",
-  "versionCode": 163,
-  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.49/CarDash.apk",
-  "notes": "Sửa lỗi TuấnTube có thể mất tiếng ở video đầu tiên khi mở ứng dụng. Giữ lựa chọn tắt tiếng thủ công, giao diện và cài đặt Android Auto như bản 2.9.48."
+  "versionName": "2.9.50",
+  "versionCode": 164,
+  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.50/CarDash.apk",
+  "notes": "Phóng to đồng hồ tốc độ Tuấn Map, sửa lỗi tự thoát khi đứng yên và hiển thị trạng thái GPS. Giữ tuyến cũ khi tính lại đường gặp lỗi mạng. Cải thiện âm thanh TuấnTube, cảnh báo camera, lệnh giọng nói, ứng dụng ghim trên Android Auto, nhắc hạn và khôi phục cài đặt."
 }
