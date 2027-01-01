@@ -1,6 +1,6 @@
 {
-  "versionName": "2.9.48",
-  "versionCode": 162,
-  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.48/CarDash.apk",
-  "notes": "Sửa lệnh tìm và phát nhạc TuấnTube, tạm dừng và phát tiếp. Thêm tùy chọn màn hình riêng cho hành khách trong Cài đặt → Hệ thống → Video. Chỉ dùng chế độ này trên màn hình riêng ngoài tầm nhìn tài xế. Cải thiện chỉ dẫn Tuấn Map, xử lý quyền GPS và mic, nhắc hạn xe, khôi phục số km và kiểm tra cập nhật."
+  "versionName": "2.9.49",
+  "versionCode": 163,
+  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.49/CarDash.apk",
+  "notes": "Sửa lỗi TuấnTube có thể mất tiếng ở video đầu tiên khi mở ứng dụng. Giữ lựa chọn tắt tiếng thủ công, giao diện và cài đặt Android Auto như bản 2.9.48."
 }
