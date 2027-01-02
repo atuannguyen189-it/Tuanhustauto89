@@ -1,6 +1,6 @@
 {
-  "versionName": "2.9.51",
-  "versionCode": 165,
-  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.51/CarDash.apk",
-  "notes": "Dùng thử 7 ngày theo thiết bị, giữ hạn khi cài lại trên cùng mã máy. Hỗ trợ key cũ 6 ký tự, key mới 10 ký tự và kích hoạt từ xa. Mỗi key gắn với một máy. Cần Internet để xác nhận lần đầu. Ứng dụng gửi mã máy đã băm, 8 ký tự cuối của mã máy, mẫu máy, phiên bản và thời điểm kết nối để quản lý kích hoạt."
+  "versionName": "2.9.52",
+  "versionCode": 166,
+  "apkUrl": "https://github.com/atuannguyen189-it/Tuanhustauto89/releases/download/V2.9.52/CarDash.apk",
+  "notes": "Tự kiểm tra khi mở ứng dụng, thử lại khi có mạng và tải sẵn bản mới trên mạng không tính dung lượng. Kiểm tra phiên bản và chữ ký APK trước khi cài. Hỗ trợ cập nhật cả ở màn hình nhập key. Khi Android hỏi, hãy xác nhận cài đặt."
 }
